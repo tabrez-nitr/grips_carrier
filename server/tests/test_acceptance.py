@@ -21,13 +21,18 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 import sqlite3
+import sys
 from types import SimpleNamespace
 from typing import Any
 
 import httpx
 import pytest
 
-from src.main import app
+SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from main import app  # noqa: E402
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 

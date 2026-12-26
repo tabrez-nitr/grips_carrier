@@ -7,15 +7,15 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel
 
-from ..auth import require_auth
-from ..backup import (
+from auth import require_auth
+from backup import (
     build_backup_payload,
     collect_delta_entries,
     get_backup_status,
     record_backup_run,
     set_last_backup_at,
 )
-from ..shards import get_primary_db
+from shards import get_primary_db
 
 router = APIRouter(prefix="/api/backup", tags=["backup"])
 

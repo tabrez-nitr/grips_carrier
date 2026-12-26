@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
-from ..auth import (
+from auth import (
     clear_session_cookie,
     create_session,
     delete_session,
@@ -18,9 +18,9 @@ from ..auth import (
     set_session_cookie,
     verify_password,
 )
-from ..dates import today_kolkata_iso
-from ..db import get_db
-from ..schemas import LoginRequest
+from dates import today_kolkata_iso
+from db import get_db
+from schemas import LoginRequest
 
 router = APIRouter(prefix="/api", tags=["auth"])
 

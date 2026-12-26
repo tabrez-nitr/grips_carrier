@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from .db import fetch_all, fetch_one
+from db import fetch_all, fetch_one
 
 
 def get_primary_db(env: Any) -> Any:

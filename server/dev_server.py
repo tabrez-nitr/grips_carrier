@@ -9,14 +9,26 @@ Usage (from server/):
 
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 import sqlite3
+import sys
 from types import SimpleNamespace
 from typing import Any
 
-from src.main import app as fastapi_app
-
 BASE_DIR = Path(__file__).resolve().parent
+SRC_DIR = BASE_DIR / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+# Load server/src/main.py under a distinct module name so it never collides
+# with server/main.py when running `uvicorn main:app --reload`.
+_spec = importlib.util.spec_from_file_location("worker_main", SRC_DIR / "main.py")
+assert _spec and _spec.loader
+_worker_main = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_worker_main)
+fastapi_app = _worker_main.app
+
 MIGRATIONS_DIR = BASE_DIR / "migrations"
 DB_PATH = BASE_DIR / ".local_dev.sqlite"
 DEV_VARS_PATH = BASE_DIR / ".dev.vars"

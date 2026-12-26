@@ -30,10 +30,22 @@ def _to_py(value: Any) -> Any:
     return value
 
 
+def _to_d1_param(value: Any) -> Any:
+    """Convert Python None to JS null in Pyodide so D1 never sees undefined."""
+    if value is None:
+        try:
+            from js import null as js_null  # type: ignore
+
+            return js_null
+        except ImportError:
+            return None
+    return value
+
+
 def _prepare(db: Any, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> Any:
     stmt = db.prepare(sql)
     if params:
-        stmt = stmt.bind(*params)
+        stmt = stmt.bind(*(_to_d1_param(p) for p in params))
     return stmt
 
 

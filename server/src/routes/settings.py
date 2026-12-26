@@ -6,11 +6,11 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from ..auth import require_auth
-from ..dates import today_kolkata_iso, utc_now_iso
-from ..db import execute, fetch_all, fetch_one, get_db
-from ..schemas import SettingsUpdatePayload
-from ..shards import get_registered_shards, get_shard_storage
+from auth import require_auth
+from dates import today_kolkata_iso, utc_now_iso
+from db import execute, fetch_all, fetch_one, get_db
+from schemas import SettingsUpdatePayload
+from shards import get_registered_shards, get_shard_storage
 
 router = APIRouter(prefix="/api", tags=["settings"])
 

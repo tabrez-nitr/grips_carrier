@@ -6,11 +6,11 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from ..auth import require_auth
-from ..dates import utc_now_iso, validate_iso_date
-from ..db import allocate_serial_no, execute, fetch_all, fetch_one, get_db
-from ..schemas import EntryPayload, serialize_entry, validate_entry_payload
-from ..shards import get_registered_shards, get_write_shard
+from auth import require_auth
+from dates import utc_now_iso, validate_iso_date
+from db import allocate_serial_no, execute, fetch_all, fetch_one, get_db
+from schemas import EntryPayload, serialize_entry, validate_entry_payload
+from shards import get_registered_shards, get_write_shard
 
 router = APIRouter(prefix="/api/entries", tags=["entries"])
 

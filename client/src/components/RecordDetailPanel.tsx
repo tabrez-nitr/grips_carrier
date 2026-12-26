@@ -17,9 +17,9 @@ interface RecordDetailPanelProps {
 
 function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-2 border-b border-[#f0f1f3] last:border-b-0">
-      <dt className="text-sm text-[#525866] shrink-0">{label}</dt>
-      <dd className="text-sm font-medium text-[#1a1d20] text-right tabular-nums break-words min-w-0">
+    <div className="flex items-start justify-between gap-3 py-1.5 sm:py-2 border-b border-[#f0f1f3] last:border-b-0">
+      <dt className="text-xs sm:text-sm text-[#525866] shrink-0">{label}</dt>
+      <dd className="text-xs sm:text-sm font-medium text-[#1a1d20] text-right tabular-nums break-words min-w-0">
         {value}
       </dd>
     </div>
@@ -122,12 +122,12 @@ export function RecordDetailPanel({
           }`}
         >
         {/* Header */}
-        <div className="px-4 sm:px-5 py-4 border-b border-[#e2e4e8] flex items-start justify-between gap-3 bg-white">
+        <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-[#e2e4e8] flex items-start justify-between gap-3 bg-white">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-[#525866] uppercase tracking-wide tabular-nums">
+            <p className="text-[11px] sm:text-xs font-medium text-[#525866] uppercase tracking-wide tabular-nums">
               S.No #{activeEntry.serial_no}
             </p>
-            <h2 className="mt-0.5 text-xl font-bold text-[#1a1d20] tracking-tight break-words">
+            <h2 className="mt-0.5 text-lg sm:text-xl font-bold text-[#1a1d20] tracking-tight break-words">
               {activeEntry.vehicle_no}
             </h2>
           </div>

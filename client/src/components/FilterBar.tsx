@@ -81,7 +81,7 @@ export function FilterBar({
           className="btn-secondary inline-flex items-center justify-center gap-1.5 px-3 py-2 text-sm whitespace-nowrap"
         >
           <Download className="w-4 h-4" />
-          <span>{downloading ? "Exporting…" : "Excel"}</span>
+          <span>{downloading ? "Exporting…" : "Export"}</span>
         </button>
       </div>
 
@@ -266,7 +266,7 @@ export function FilterBar({
             className="btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm whitespace-nowrap"
           >
             <Download className="w-4 h-4" />
-            <span>{downloading ? "Preparing Excel…" : "Download Excel"}</span>
+            <span>{downloading ? "Preparing…" : "Export (Excel / PDF)"}</span>
           </button>
         </div>
 

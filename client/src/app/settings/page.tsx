@@ -267,7 +267,7 @@ export default function SettingsPage() {
     <AppShell onReady={handleReady}>
       <div className="max-w-[720px] mx-auto space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-[#111827] tracking-tight">Settings</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-[#111827] tracking-tight">Settings</h1>
         </div>
 
         {error && (
@@ -334,7 +334,7 @@ export default function SettingsPage() {
                   <>
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div>
-                        <span className="text-2xl font-bold text-[#111827] tabular-nums">
+                        <span className="text-xl sm:text-2xl font-bold text-[#111827] tabular-nums">
                           {formatBytes(storage.used_bytes)}
                         </span>
                         <span className="ml-2 text-xs text-[#6b7280] tabular-nums">

@@ -117,10 +117,17 @@
     color: var(--text-primary);
     border: 1px solid var(--border-strong);
     border-radius: 8px;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.9375rem;
+    padding: 0.4375rem 0.6875rem;
+    font-size: 0.875rem;
     line-height: 1.4;
     transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  @media (min-width: 640px) {
+    .input-control {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.9375rem;
+    }
   }
 
   .input-control:hover:not(:disabled) {

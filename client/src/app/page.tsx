@@ -181,23 +181,18 @@ function RegisterContent() {
 
   return (
     <AppShell onReady={({ settings: s }) => setSettings(s)}>
-      <div className="space-y-5">
+      <div className="space-y-4 sm:space-y-5">
         {/* Heading row */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-[#1a1d20] tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#1a1d20] tracking-tight">
               Vehicle register
             </h1>
-            <p className="mt-0.5 text-sm text-[#525866] tabular-nums">
-              {loading
-                ? "Loading records…"
-                : `${total} ${total === 1 ? "record" : "records"} matching`}
-            </p>
           </div>
 
           <Link
             href="/entries/new/"
-            className="btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-sm no-underline whitespace-nowrap shrink-0"
+            className="btn-primary inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm no-underline whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" strokeWidth={2.5} />
             <span>New entry</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AlertCircle, Download, X } from "lucide-react";
+import { AlertCircle, Download, FileText, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import {
   addDaysISO,
@@ -10,6 +10,7 @@ import {
   getPrevMonthRange,
 } from "@/lib/dates";
 import { generateTransportExcel, triggerBlobDownload } from "@/lib/excel";
+import { generateTransportPdf } from "@/lib/pdf";
 import type { EntryFilters, VehicleEntry } from "@/lib/types";
 import { DatePickerInput } from "./DatePickerInput";
 
@@ -148,7 +149,7 @@ export function ExportExcelModal({
     }
   }
 
-  async function handleDownload() {
+  async function handleDownload(format: "xlsx" | "pdf") {
     if (dateError || downloading) return;
     setDownloading(true);
     setError(null);
@@ -172,16 +173,29 @@ export function ExportExcelModal({
         return;
       }
 
-      const { blob, filename } = await generateTransportExcel(items, fromDate, toDate);
-      triggerBlobDownload(blob, filename);
-      onSuccess(`Downloaded ${filename} (${items.length} ${items.length === 1 ? "record" : "records"}).`);
+      if (format === "pdf") {
+        const { filename } = generateTransportPdf(items, fromDate, toDate);
+        onSuccess(
+          `Downloaded ${filename} (${items.length} ${items.length === 1 ? "record" : "records"}).`
+        );
+      } else {
+        const { blob, filename } = await generateTransportExcel(items, fromDate, toDate);
+        triggerBlobDownload(blob, filename);
+        onSuccess(
+          `Downloaded ${filename} (${items.length} ${items.length === 1 ? "record" : "records"}).`
+        );
+      }
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         onUnauthorized();
         return;
       }
-      setError(err instanceof Error ? err.message : "Failed to generate Excel file.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Failed to generate ${format === "pdf" ? "PDF" : "Excel"} file.`
+      );
     } finally {
       setDownloading(false);
     }
@@ -201,7 +215,7 @@ export function ExportExcelModal({
         <div className="px-5 py-4 border-b border-[#e2e4e8] flex items-center justify-between gap-3">
           <div>
             <h2 id="export-modal-title" className="text-base font-semibold text-[#1a1d20]">
-              Download Excel (.xlsx)
+              Export Register (Excel / PDF)
             </h2>
             <p className="text-xs text-[#525866] mt-0.5">
               Choose the entry date range to include in the workbook.
@@ -367,7 +381,7 @@ export function ExportExcelModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 bg-[#f7f7f8] border-t border-[#e2e4e8] flex items-center justify-end gap-2.5">
+        <div className="px-5 py-3.5 bg-[#f7f7f8] border-t border-[#e2e4e8] flex flex-wrap items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
@@ -378,7 +392,16 @@ export function ExportExcelModal({
           </button>
           <button
             type="button"
-            onClick={handleDownload}
+            onClick={() => void handleDownload("pdf")}
+            disabled={downloading || loadingCount || Boolean(dateError) || count === 0}
+            className="btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
+          >
+            <FileText className="w-4 h-4 text-[#dc2626]" />
+            <span>{downloading ? "Generating…" : "Download PDF"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleDownload("xlsx")}
             disabled={downloading || loadingCount || Boolean(dateError) || count === 0}
             className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
           >

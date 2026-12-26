@@ -44,7 +44,7 @@ export function RecordSummaryList({
           <li key={entry.id}>
             <div
               onClick={() => onSelect(entry)}
-              className={`group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4 px-3 sm:px-4 py-3.5 transition-colors cursor-pointer ${
+              className={`group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 px-3 sm:px-4 py-2.5 sm:py-3.5 transition-colors cursor-pointer ${
                 isSelected
                   ? "bg-[#fff4ea] border-l-2 border-l-[#f6821f]"
                   : "hover:bg-[#f7f7f8]"
@@ -52,19 +52,19 @@ export function RecordSummaryList({
             >
               {/* Left block: Vehicle No. bold, grouped S.No / Date / L/R, optional party */}
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <span className="text-[16px] font-bold text-[#1a1d20] tracking-tight break-words">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="text-[14px] sm:text-[16px] font-bold text-[#1a1d20] tracking-tight break-words">
                     {entry.vehicle_no}
                   </span>
                   {entry.party_name && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#f3f4f6] text-xs font-medium text-[#374151]">
+                    <span className="inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded bg-[#f3f4f6] text-[11px] sm:text-xs font-medium text-[#374151]">
                       <span className="sr-only">{partyLabel}: </span>
                       {entry.party_name}
                     </span>
                   )}
                 </div>
 
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-[13px] text-[#525866] tabular-nums">
+                <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-0.5 text-[11px] sm:text-[13px] text-[#525866] tabular-nums">
                   <span>S.No #{entry.serial_no}</span>
                   <span aria-hidden="true" className="text-[#c9cdd4]">
                     •
@@ -92,12 +92,12 @@ export function RecordSummaryList({
               </div>
 
               {/* Right block: Total Advance + accessible View details action */}
-              <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pt-1 sm:pt-0 border-t border-[#f0f1f3] sm:border-t-0">
+              <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 pt-1.5 sm:pt-0 border-t border-[#f0f1f3] sm:border-t-0">
                 <div className="text-left sm:text-right">
-                  <p className="text-[11px] uppercase tracking-wide text-[#6b7280] font-medium">
+                  <p className="text-[10px] sm:text-[11px] uppercase tracking-wide text-[#6b7280] font-medium">
                     Total Advance
                   </p>
-                  <p className="text-[15px] font-semibold text-[#1a1d20] tabular-nums">
+                  <p className="text-[13px] sm:text-[15px] font-semibold text-[#1a1d20] tabular-nums">
                     {formatRupees(entry.total_advance_paise, "Not entered")}
                   </p>
                 </div>
@@ -109,10 +109,10 @@ export function RecordSummaryList({
                     onSelect(entry);
                   }}
                   aria-label={`View details for ${entry.vehicle_no}, serial number ${entry.serial_no}`}
-                  className="inline-flex items-center gap-1 text-sm font-medium text-[#0051c3] hover:text-[#003e96] whitespace-nowrap py-1 px-1.5 rounded hover:bg-[#eff6ff]"
+                  className="inline-flex items-center gap-0.5 sm:gap-1 text-xs sm:text-sm font-medium text-[#0051c3] hover:text-[#003e96] whitespace-nowrap py-1 px-1.5 rounded hover:bg-[#eff6ff]"
                 >
                   <span>View details</span>
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
               </div>
             </div>

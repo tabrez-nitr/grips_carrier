@@ -189,19 +189,19 @@ export function AppShell({ children, onReady }: AppShellProps) {
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col">
       <header className="sticky top-0 z-30 bg-white border-b border-[#e5e7eb]">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        <div className="max-w-[1200px] mx-auto px-3.5 sm:px-6 h-13 sm:h-14 flex items-center justify-between gap-3 sm:gap-4">
           {/* Left: App Brand + Nav */}
           <div className="flex items-center gap-6 min-w-0">
             <Link
               href="/"
-              className="flex items-center gap-2.5 text-[#111827] hover:text-[#111827] no-underline shrink-0"
+              className="flex items-center gap-2 text-[#111827] hover:text-[#111827] no-underline shrink-0"
             >
               <img
                 src="/logo.png?v=4"
                 alt="Grips Carrier"
-                className="w-8 h-8 rounded-lg object-cover shadow-xs shrink-0"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-cover shadow-xs shrink-0"
               />
-              <span className="font-semibold text-[15px] tracking-tight whitespace-nowrap">
+              <span className="font-semibold text-sm sm:text-[15px] tracking-tight whitespace-nowrap">
                 Grips Carrier
               </span>
             </Link>

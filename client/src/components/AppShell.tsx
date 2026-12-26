@@ -153,7 +153,7 @@ export function AppShell({ children, onReady }: AppShellProps) {
       <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-6">
         <div className="flex flex-col items-center gap-4 text-sm text-[#4b5563]">
           <img
-            src="/logo.png?v=4"
+            src="/logo.png?v=5"
             alt="Grips Carrier"
             className="w-20 h-20 rounded-2xl object-cover shadow-sm"
           />
@@ -197,7 +197,7 @@ export function AppShell({ children, onReady }: AppShellProps) {
               className="flex items-center gap-2 text-[#111827] hover:text-[#111827] no-underline shrink-0"
             >
               <img
-                src="/logo.png?v=4"
+                src="/logo.png?v=5"
                 alt="Grips Carrier"
                 className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-cover shadow-xs shrink-0"
               />

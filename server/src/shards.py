@@ -87,20 +87,45 @@ async def get_write_shard(env: Any) -> dict[str, Any]:
 
 
 async def get_shard_storage(db: Any) -> tuple[int, int]:
-    """Return (used_bytes, entry_count) for a single D1/SQLite database."""
-    page_count_row = await fetch_one(db, "PRAGMA page_count")
-    page_size_row = await fetch_one(db, "PRAGMA page_size")
-    entry_count_row = await fetch_one(db, "SELECT COUNT(*) AS total FROM vehicle_entries")
+    """Return (used_bytes, entry_count) for a single D1/SQLite database.
 
-    def _first_int(row: dict[str, Any] | None, fallback: int = 0) -> int:
-        if not row:
-            return fallback
-        val = next(iter(row.values()), fallback)
+    On Cloudflare D1, reads `meta.size_after` from the query result (official
+    database size in bytes, since PRAGMA statements can be restricted in D1).
+    Falls back to SQLite `PRAGMA page_count * PRAGMA page_size` locally.
+    """
+    entry_count = 0
+    used_bytes = 0
+
+    try:
+        stmt = db.prepare("SELECT COUNT(*) AS total FROM vehicle_entries")
+        raw = await stmt.all()
+        py_res = raw.to_py() if hasattr(raw, "to_py") else raw
+        if isinstance(py_res, dict):
+            results = py_res.get("results") or []
+            if results and isinstance(results[0], dict):
+                entry_count = int(results[0].get("total") or 0)
+            meta = py_res.get("meta")
+            if isinstance(meta, dict) and meta.get("size_after") is not None:
+                used_bytes = int(meta["size_after"])
+    except Exception:
+        pass
+
+    if used_bytes == 0:
         try:
-            return int(val)
-        except (TypeError, ValueError):
-            return fallback
+            page_count_row = await fetch_one(db, "PRAGMA page_count")
+            page_size_row = await fetch_one(db, "PRAGMA page_size")
 
-    used_bytes = _first_int(page_count_row, 0) * _first_int(page_size_row, 4096)
-    entry_count = _first_int(entry_count_row, 0)
+            def _first_int(row: dict[str, Any] | None, fallback: int = 0) -> int:
+                if not row:
+                    return fallback
+                val = next(iter(row.values()), fallback)
+                try:
+                    return int(val)
+                except (TypeError, ValueError):
+                    return fallback
+
+            used_bytes = _first_int(page_count_row, 0) * _first_int(page_size_row, 4096)
+        except Exception:
+            used_bytes = 0
+
     return used_bytes, entry_count

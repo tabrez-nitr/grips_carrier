@@ -31,6 +31,7 @@ export interface VehicleEntry {
 }
 
 export interface EntryFormData {
+  serial_no: string;
   entry_date: string;
   vehicle_no: string;
   lr_no: string;

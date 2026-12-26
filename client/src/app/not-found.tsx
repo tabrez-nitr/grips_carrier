@@ -5,7 +5,7 @@ export default function NotFound() {
     <div className="min-h-screen bg-white flex items-center justify-center p-6">
       <div className="max-w-md w-full border border-[#e2e4e8] bg-[#f7f7f8] rounded-lg p-6 text-center">
         <img
-          src="/logo.png?v=4"
+          src="/logo.png?v=5"
           alt="Grips Carrier"
           className="w-10 h-10 rounded-lg object-cover shadow-xs mx-auto mb-3"
         />

@@ -42,6 +42,7 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [storage, setStorage] = useState<StorageUsage | null>(null);
   const [loadingStorage, setLoadingStorage] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
   const [folderHandle, setFolderHandle] = useState<FileSystemDirectoryHandle | null>(null);
   const [folderSupported, setFolderSupported] = useState(false);
@@ -57,11 +58,14 @@ export default function SettingsPage() {
 
   async function refreshStorage() {
     setLoadingStorage(true);
+    setStorageError(null);
     try {
       const usage = await api.getStorageUsage();
       setStorage(usage);
-    } catch {
-      // non-fatal; leave previous reading visible
+    } catch (err) {
+      setStorageError(
+        err instanceof Error ? err.message : "Could not load storage usage."
+      );
     } finally {
       setLoadingStorage(false);
     }
@@ -330,7 +334,9 @@ export default function SettingsPage() {
                   </div>
                 )}
 
-                {storage ? (
+                {storageError ? (
+                  <p className="text-sm text-[#b91c1c]">{storageError}</p>
+                ) : storage ? (
                   <>
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div>

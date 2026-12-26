@@ -245,8 +245,33 @@ async def create_entry(
     data = validate_entry_payload(payload)
     now_iso = utc_now_iso()
 
-    # Always allocate globally unique S.No from the primary DB's serial_counter
-    serial_no = await allocate_serial_no(primary_db)
+    # Use custom serial_no if provided, otherwise auto-allocate from primary DB
+    if data["serial_no"] is not None:
+        serial_no = int(data["serial_no"])
+        dup = await fetch_one(
+            target_db,
+            "SELECT id FROM vehicle_entries WHERE serial_no = ?",
+            (serial_no,),
+        )
+        if dup:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": f"S.No #{serial_no} is already in use.",
+                    "fields": {"serial_no": f"S.No #{serial_no} is already used by another entry."},
+                },
+            )
+        await execute(
+            primary_db,
+            """
+            UPDATE serial_counter
+            SET next_serial = CASE WHEN next_serial <= ? THEN ? ELSE next_serial END
+            WHERE id = 1
+            """,
+            (serial_no, serial_no + 1),
+        )
+    else:
+        serial_no = await allocate_serial_no(primary_db)
 
     row = await fetch_one(
         target_db,
@@ -305,12 +330,39 @@ async def update_entry(
     data = validate_entry_payload(payload)
     now_iso = utc_now_iso()
 
-    # serial_no is NEVER updated on edit.
+    new_serial_no = int(existing["serial_no"])
+    if data["serial_no"] is not None and int(data["serial_no"]) != new_serial_no:
+        candidate = int(data["serial_no"])
+        dup = await fetch_one(
+            db,
+            "SELECT id FROM vehicle_entries WHERE serial_no = ? AND id != ?",
+            (candidate, entry_id),
+        )
+        if dup:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": f"S.No #{candidate} is already in use.",
+                    "fields": {"serial_no": f"S.No #{candidate} is already used by another entry."},
+                },
+            )
+        new_serial_no = candidate
+        await execute(
+            db,
+            """
+            UPDATE serial_counter
+            SET next_serial = CASE WHEN next_serial <= ? THEN ? ELSE next_serial END
+            WHERE id = 1
+            """,
+            (new_serial_no, new_serial_no + 1),
+        )
+
     row = await fetch_one(
         db,
         """
         UPDATE vehicle_entries
-        SET entry_date = ?,
+        SET serial_no = ?,
+            entry_date = ?,
             vehicle_no = ?,
             lr_no = ?,
             party_name = ?,
@@ -330,6 +382,7 @@ async def update_entry(
         RETURNING *
         """,
         (
+            new_serial_no,
             data["entry_date"],
             data["vehicle_no"],
             data["lr_no"],

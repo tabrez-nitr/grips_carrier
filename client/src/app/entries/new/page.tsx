@@ -21,12 +21,9 @@ export default function NewEntryPage() {
             <ArrowLeft className="w-4 h-4" />
             <span>Back to register</span>
           </Link>
-          <h1 className="text-2xl font-bold text-[#1a1d20] tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#1a1d20] tracking-tight">
             New vehicle entry
           </h1>
-          <p className="mt-0.5 text-sm text-[#525866]">
-            Only Date and Vehicle No. are required. You can add payment date and remarks later.
-          </p>
         </div>
 
         {settings && (

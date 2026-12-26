@@ -29,6 +29,7 @@ class LoginRequest(BaseModel):
 
 
 class EntryPayload(BaseModel):
+    serial_no: str | int | None = None
     entry_date: str
     vehicle_no: str
     lr_no: str | None = None
@@ -107,6 +108,15 @@ def validate_entry_payload(payload: EntryPayload) -> dict[str, Any]:
     """Validate an EntryPayload and convert rupee fields to integer paise."""
     errors: dict[str, str] = {}
 
+    serial_no: int | None = None
+    if payload.serial_no is not None:
+        raw_sno = str(payload.serial_no).strip().lstrip("#")
+        if raw_sno != "":
+            if not raw_sno.isdigit() or int(raw_sno) < 1:
+                errors["serial_no"] = "S.No must be a positive whole number."
+            else:
+                serial_no = int(raw_sno)
+
     try:
         entry_date = validate_iso_date(payload.entry_date, "Date")
         if not entry_date:
@@ -160,6 +170,7 @@ def validate_entry_payload(payload: EntryPayload) -> dict[str, Any]:
         )
 
     return {
+        "serial_no": serial_no,
         "entry_date": entry_date,
         "vehicle_no": vehicle_no,
         "lr_no": lr_no,

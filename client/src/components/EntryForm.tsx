@@ -21,10 +21,12 @@ interface EntryFormProps {
 function makeInitialFormData(
   mode: "create" | "edit",
   defaultDate: string,
-  entry?: VehicleEntry
+  entry?: VehicleEntry,
+  nextSerialPreview?: number
 ): EntryFormData {
   if (mode === "edit" && entry) {
     return {
+      serial_no: String(entry.serial_no),
       entry_date: entry.entry_date,
       vehicle_no: entry.vehicle_no,
       lr_no: entry.lr_no ?? "",
@@ -43,6 +45,7 @@ function makeInitialFormData(
     };
   }
   return {
+    serial_no: nextSerialPreview ? String(nextSerialPreview) : "",
     entry_date: defaultDate,
     vehicle_no: "",
     lr_no: "",
@@ -94,7 +97,7 @@ function AmountField({
           inputMode="decimal"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Blank = unknown, 0 = NIL"
+          placeholder="0.00"
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           className={`input-control pl-8 tabular-nums ${
@@ -126,8 +129,8 @@ export function EntryForm({
 }: EntryFormProps) {
   const router = useRouter();
   const initialSnapshot = useMemo(
-    () => makeInitialFormData(mode, defaultDate, initialEntry),
-    [mode, defaultDate, initialEntry]
+    () => makeInitialFormData(mode, defaultDate, initialEntry, nextSerialPreview),
+    [mode, defaultDate, initialEntry, nextSerialPreview]
   );
 
   const [form, setForm] = useState<EntryFormData>(initialSnapshot);
@@ -197,6 +200,10 @@ export function EntryForm({
 
   function validateClient(): Record<string, string> {
     const errs: Record<string, string> = {};
+    const snoRaw = form.serial_no.trim();
+    if (snoRaw !== "" && (!/^\d+$/.test(snoRaw) || Number(snoRaw) < 1)) {
+      errs.serial_no = "S.No must be a positive whole number.";
+    }
     if (!form.entry_date) errs.entry_date = "Date is required.";
     if (!form.vehicle_no.trim()) errs.vehicle_no = "Vehicle No. is required.";
 
@@ -238,7 +245,12 @@ export function EntryForm({
       if (mode === "create") {
         const saved = await api.createEntry(form);
         if (saveAndNew) {
-          const fresh = makeInitialFormData("create", form.entry_date);
+          const fresh = makeInitialFormData(
+            "create",
+            form.entry_date,
+            undefined,
+            saved.serial_no + 1
+          );
           setForm(fresh);
           setBaseline(JSON.stringify(fresh));
           setSuccessMsg(
@@ -318,28 +330,32 @@ export function EntryForm({
             <Truck className="w-4 h-4 text-[#f57c1f] shrink-0" />
             <h2 className="text-sm font-semibold text-[#1a1d20]">Vehicle details</h2>
           </div>
-          <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* S.No (read-only) */}
+          <div className="p-3.5 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+            {/* S.No (auto-generated, editable) */}
             <div>
               <label
                 htmlFor="entry-serial-no"
-                className="block text-sm font-medium text-[#1a1d20] mb-1"
+                className="block text-xs sm:text-sm font-medium text-[#1a1d20] mb-1"
               >
                 S.No
               </label>
               <input
                 id="entry-serial-no"
                 type="text"
-                readOnly
-                value={
-                  mode === "edit" && initialEntry
-                    ? `#${initialEntry.serial_no}`
-                    : nextSerialPreview
-                      ? `Assigned on save (next: #${nextSerialPreview})`
-                      : "Assigned automatically on save"
-                }
-                className="input-control tabular-nums"
+                inputMode="numeric"
+                value={form.serial_no}
+                onChange={(e) => setField("serial_no", e.target.value)}
+                placeholder="Auto"
+                aria-invalid={Boolean(fieldErrors.serial_no)}
+                className={`input-control tabular-nums ${
+                  fieldErrors.serial_no ? "border-[#dc2626]" : ""
+                }`}
               />
+              {fieldErrors.serial_no && (
+                <p className="mt-1 text-xs font-medium text-[#b91c1c]">
+                  {fieldErrors.serial_no}
+                </p>
+              )}
             </div>
 
             {/* Date */}
@@ -437,7 +453,6 @@ export function EntryForm({
                 list="party-suggestions"
                 value={form.party_name}
                 onChange={(e) => setField("party_name", e.target.value)}
-                placeholder="Optional"
                 className="input-control"
               />
               <datalist id="party-suggestions">
@@ -460,16 +475,11 @@ export function EntryForm({
 
         {/* Section 2: Amounts */}
         <section className="border border-[#e2e4e8] rounded-lg bg-white overflow-hidden">
-          <div className="px-4 sm:px-5 py-3 bg-[#f7f7f8] border-b border-[#e2e4e8]">
-            <div className="flex items-center gap-2">
-              <IndianRupee className="w-4 h-4 text-[#f57c1f] shrink-0" />
-              <h2 className="text-sm font-semibold text-[#1a1d20]">Amounts</h2>
-            </div>
-            <p className="text-xs text-[#525866] mt-0.5">
-              Every amount is entered manually and saved as entered. Leave blank if unknown, or enter 0 for NIL.
-            </p>
+          <div className="px-4 sm:px-5 py-3 bg-[#f7f7f8] border-b border-[#e2e4e8] flex items-center gap-2">
+            <IndianRupee className="w-4 h-4 text-[#f57c1f] shrink-0" />
+            <h2 className="text-sm font-semibold text-[#1a1d20]">Amounts</h2>
           </div>
-          <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-3.5 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
             <AmountField
               id="entry-cash"
               label="Cash"
@@ -548,7 +558,6 @@ export function EntryForm({
               value={form.total_advance}
               error={fieldErrors.total_advance}
               onChange={(v) => setField("total_advance", v)}
-              hint="Entered manually; never auto-calculated."
             />
           </div>
         </section>
@@ -598,7 +607,6 @@ export function EntryForm({
                 rows={3}
                 value={form.remarks}
                 onChange={(e) => setField("remarks", e.target.value)}
-                placeholder="Optional notes, balance details, or references"
                 className="input-control resize-y"
               />
               {fieldErrors.remarks && (

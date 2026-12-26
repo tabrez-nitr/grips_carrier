@@ -50,7 +50,7 @@ export default function LoginPage() {
         {/* Brand */}
         <div className="flex items-center justify-center gap-2.5 mb-6">
           <img
-            src="/logo.png?v=4"
+            src="/logo.png?v=5"
             alt="Grips Carrier"
             className="w-9 h-9 rounded-lg object-cover shadow-xs shrink-0"
           />
@@ -61,13 +61,10 @@ export default function LoginPage() {
 
         {/* Card */}
         <div className="bg-white border border-[#e2e4e8] rounded-lg p-6 sm:p-7 shadow-xs">
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-5">
             <Lock className="w-4 h-4 text-[#525866]" />
             <h1 className="text-lg font-semibold text-[#1a1d20]">Sign in</h1>
           </div>
-          <p className="text-sm text-[#525866] mb-5">
-            Enter your authorized account credentials to access the private vehicle register.
-          </p>
 
           {error && (
             <div
@@ -127,10 +124,6 @@ export default function LoginPage() {
             </button>
           </form>
         </div>
-
-        <p className="mt-4 text-center text-xs text-[#6b7280]">
-          Private register — no public registration.
-        </p>
       </div>
     </div>
   );

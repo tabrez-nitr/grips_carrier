@@ -217,9 +217,6 @@ export function ExportExcelModal({
             <h2 id="export-modal-title" className="text-base font-semibold text-[#1a1d20]">
               Export Register (Excel / PDF)
             </h2>
-            <p className="text-xs text-[#525866] mt-0.5">
-              Choose the entry date range to include in the workbook.
-            </p>
           </div>
           <button
             type="button"
@@ -288,9 +285,6 @@ export function ExportExcelModal({
                 max={toDate || undefined}
                 onChange={setFromDate}
               />
-              <p className="mt-1 text-xs text-[#6b7280]">
-                Leave blank to include all earlier entries.
-              </p>
             </div>
 
             <div>
@@ -306,9 +300,6 @@ export function ExportExcelModal({
                 min={fromDate || undefined}
                 onChange={setToDate}
               />
-              <p className="mt-1 text-xs text-[#6b7280]">
-                Includes entries dated on or before this date.
-              </p>
             </div>
           </div>
 

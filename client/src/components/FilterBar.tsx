@@ -34,6 +34,7 @@ export function FilterBar({
   dateError = null,
 }: FilterBarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   const activeFilterCount =
     (filters.q.trim() ? 1 : 0) +
@@ -148,7 +149,7 @@ export function FilterBar({
           </div>
 
           {/* From Date */}
-          <div className="lg:col-span-3">
+          <div className={`${mobileMoreOpen ? "block" : "hidden"} sm:block lg:col-span-3`}>
             <label
               htmlFor="filter-from-date"
               className="block text-xs font-medium text-[#525866] mb-1"
@@ -165,7 +166,7 @@ export function FilterBar({
           </div>
 
           {/* To Date */}
-          <div className="lg:col-span-3">
+          <div className={`${mobileMoreOpen ? "block" : "hidden"} sm:block lg:col-span-3`}>
             <label
               htmlFor="filter-to-date"
               className="block text-xs font-medium text-[#525866] mb-1"
@@ -182,7 +183,7 @@ export function FilterBar({
           </div>
 
           {/* Party filter */}
-          <div className="lg:col-span-2">
+          <div className={`${mobileMoreOpen ? "block" : "hidden"} sm:block lg:col-span-2`}>
             <label
               htmlFor="filter-party"
               className="block text-xs font-medium text-[#525866] mb-1"
@@ -204,12 +205,20 @@ export function FilterBar({
             </select>
           </div>
 
-          {/* Actions on desktop */}
+          {/* Actions: More toggle on mobile, Clear on desktop */}
           <div className="lg:col-span-1 flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setMobileMoreOpen((prev) => !prev)}
+              aria-expanded={mobileMoreOpen}
+              className="btn-secondary sm:hidden inline-flex items-center justify-center gap-1.5 px-3 py-2 text-sm flex-1 whitespace-nowrap"
+            >
+              <span>{mobileMoreOpen ? "Less" : "More"}</span>
+            </button>
+            <button
+              type="button"
               onClick={onClear}
-              className="btn-secondary inline-flex items-center justify-center gap-1.5 px-3 py-2 text-sm flex-1 whitespace-nowrap"
+              className={`${mobileMoreOpen ? "inline-flex" : "hidden"} sm:inline-flex btn-secondary items-center justify-center gap-1.5 px-3 py-2 text-sm flex-1 whitespace-nowrap`}
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Clear</span>
@@ -262,7 +271,7 @@ export function FilterBar({
         </div>
 
         {/* Mobile sort select */}
-        <div className="mt-3 sm:hidden">
+        <div className={`${mobileMoreOpen ? "block" : "hidden"} mt-3 sm:hidden`}>
           <label
             htmlFor="filter-sort-mobile"
             className="block text-xs font-medium text-[#525866] mb-1"

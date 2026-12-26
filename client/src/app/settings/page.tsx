@@ -267,10 +267,7 @@ export default function SettingsPage() {
     <AppShell onReady={handleReady}>
       <div className="max-w-[720px] mx-auto space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-[#1a1d20] tracking-tight">Settings</h1>
-          <p className="mt-0.5 text-sm text-[#525866]">
-            Customize field labels and continue your existing paper register serial numbering.
-          </p>
+          <h1 className="text-2xl font-bold text-[#111827] tracking-tight">Settings</h1>
         </div>
 
         {error && (
@@ -368,13 +365,8 @@ export default function SettingsPage() {
                     </div>
                   </>
                 ) : (
-                  <p className="text-sm text-[#6b7280]">Loading storage usage…</p>
+                  <p className="text-sm text-[#6b7280]">Loading…</p>
                 )}
-
-                <p className="text-xs text-[#6b7280]">
-                  Excel files (`.xlsx`) are generated on demand in your browser and are never stored
-                  in the database.
-                </p>
               </div>
             </section>
 
@@ -384,24 +376,19 @@ export default function SettingsPage() {
                 <div className="flex items-center gap-2">
                   <FolderSync className="w-4 h-4 text-[#f57c1f] shrink-0" />
                   <h2 className="text-sm font-semibold text-[#111827]">
-                    Periodic folder backup
+                    Folder backup
                   </h2>
                 </div>
                 <span className="text-xs font-medium text-[#4b5563] tabular-nums">
                   {backupStatus
                     ? backupStatus.pending_count === 0
-                      ? "All changes backed up"
+                      ? "Up to date"
                       : `${backupStatus.pending_count} pending`
-                    : "Checking…"}
+                    : "…"}
                 </span>
               </div>
 
               <div className="p-4 sm:p-5 space-y-4">
-                <p className="text-xs text-[#4b5563]">
-                  Grant access to any folder on your computer. Only entries{" "}
-                  <strong>added or edited</strong> since the last backup are saved as JSON files
-                  inside that folder.
-                </p>
 
                 {backupError && (
                   <div
@@ -582,51 +569,42 @@ export default function SettingsPage() {
                   >
                     Optional party field label
                   </label>
-                  <input
-                    id="settings-party-label"
-                    type="text"
-                    maxLength={60}
-                    value={partyLabel}
-                    onChange={(e) => {
-                      setPartyLabel(e.target.value);
-                      setSuccess(null);
-                    }}
-                    className="input-control max-w-md"
-                  />
-                  <p className="mt-1 text-xs text-[#6b7280]">
-                    Shown in the entry form, register filters, and record details (e.g.
-                    &ldquo;Party Name&rdquo;, &ldquo;Broker&rdquo;, or &ldquo;Client&rdquo;).
-                  </p>
-                </div>
+                    <input
+                      id="settings-party-label"
+                      type="text"
+                      maxLength={60}
+                      value={partyLabel}
+                      onChange={(e) => {
+                        setPartyLabel(e.target.value);
+                        setSuccess(null);
+                      }}
+                      className="input-control max-w-md"
+                    />
+                  </div>
 
-                <div className="pt-4 border-t border-[#e2e4e8]">
-                  <label
-                    htmlFor="settings-next-serial"
-                    className="block text-sm font-medium text-[#1a1d20] mb-1"
-                  >
-                    Next serial number (S.No)
-                  </label>
-                  <input
-                    id="settings-next-serial"
-                    type="number"
-                    min={Math.max(settings.max_used_serial + 1, settings.next_serial)}
-                    step={1}
-                    value={nextSerial}
-                    onChange={(e) => {
-                      setNextSerial(e.target.value);
-                      setSuccess(null);
-                    }}
-                    className="input-control max-w-[200px] tabular-nums"
-                  />
-                  <p className="mt-1 text-xs text-[#6b7280]">
-                    Current highest used S.No:{" "}
-                    <span className="font-medium text-[#1a1d20] tabular-nums">
-                      {settings.max_used_serial === 0 ? "None yet" : `#${settings.max_used_serial}`}
-                    </span>
-                    . You can increase this number to continue an existing paper register.
-                    Existing or deleted serial numbers are never reused.
-                  </p>
-                </div>
+                  <div className="pt-4 border-t border-[#e2e4e8]">
+                    <label
+                      htmlFor="settings-next-serial"
+                      className="block text-sm font-medium text-[#1a1d20] mb-1"
+                    >
+                      Next serial number (S.No)
+                    </label>
+                    <input
+                      id="settings-next-serial"
+                      type="number"
+                      min={Math.max(settings.max_used_serial + 1, settings.next_serial)}
+                      step={1}
+                      value={nextSerial}
+                      onChange={(e) => {
+                        setNextSerial(e.target.value);
+                        setSuccess(null);
+                      }}
+                      className="input-control max-w-[200px] tabular-nums"
+                    />
+                    <p className="mt-1 text-xs text-[#6b7280] tabular-nums">
+                      Highest used: {settings.max_used_serial === 0 ? "None" : `#${settings.max_used_serial}`}
+                    </p>
+                  </div>
               </div>
             </section>
 

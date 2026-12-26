@@ -391,55 +391,35 @@ export function GstFillerApp() {
   return (
     <div className="space-y-5">
       {/* Section Header */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-[#1D1F20]">
-            GST Invoice Excel Filler
-          </h1>
-          <p className="text-xs text-[#6B7280] sm:text-sm">
-            Extract CGST, SGST, UGST &amp; IGST from PDFs and update your
-            workbook in-place
-          </p>
-        </div>
-
-        {!authStatus.loading && authStatus.apiKeyConfigured && (
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#D1FAE5] bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-medium text-[#065F46]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-            Drive Link Mode Ready
-          </span>
-        )}
+      <div>
+        <h1 className="text-xl font-bold tracking-tight text-[#111827]">
+          GST Filler
+        </h1>
       </div>
 
       {/* Step 1 & Step 2 */}
       <div className="grid gap-5 md:grid-cols-2">
         {/* Step 1: Excel Upload */}
         <section className="flex flex-col rounded-lg border border-[#E5E7EB] bg-white p-5">
-          <div className="mb-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="flex h-5 w-5 items-center justify-center rounded border border-[#FED7AA] bg-[#FFF4EB] text-[11px] font-bold text-[#D96508]">
-                1
-              </span>
-              <h2 className="text-sm font-semibold text-[#1D1F20]">
-                Upload Excel Sheet (.xlsx)
-              </h2>
-            </div>
-            <span className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
-              Target Workbook
+          <div className="mb-3 flex items-center gap-2">
+            <span className="flex h-5 w-5 items-center justify-center rounded border border-[#FED7AA] bg-[#FFF4EB] text-[11px] font-bold text-[#D96508]">
+              1
             </span>
+            <h2 className="text-sm font-semibold text-[#111827]">
+              Excel Sheet (.xlsx)
+            </h2>
           </div>
 
           <label className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[#D1D5DB] bg-[#FAFAFA] px-4 py-8 text-center transition hover:border-[#F6821F] hover:bg-[#FFF9F5]">
             <Upload className="mb-2 h-6 w-6 text-[#F6821F]" />
-            <span className="text-sm font-medium text-[#1D1F20] break-all">
-              {excelFile
-                ? excelFile.name
-                : "Click to select your Excel (.xlsx) file"}
+            <span className="text-sm font-medium text-[#111827] break-all">
+              {excelFile ? excelFile.name : "Select Excel (.xlsx) file"}
             </span>
-            <span className="mt-1 text-xs text-[#6B7280]">
-              {excelFile
-                ? `${(excelFile.size / 1024).toFixed(1)} KB — Ready`
-                : "Must include INVOICE/BILL NO, CGST, SGST, IGST columns"}
-            </span>
+            {excelFile && (
+              <span className="mt-1 text-xs text-[#6B7280]">
+                {(excelFile.size / 1024).toFixed(1)} KB
+              </span>
+            )}
             <input
               type="file"
               accept=".xlsx"
@@ -451,98 +431,56 @@ export function GstFillerApp() {
 
         {/* Step 2: PDF Source */}
         <section className="rounded-lg border border-[#E5E7EB] bg-white p-5">
-          <div className="mb-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="flex h-5 w-5 items-center justify-center rounded border border-[#BFDBFE] bg-[#EFF6FF] text-[11px] font-bold text-[#0051C3]">
-                2
-              </span>
-              <h2 className="text-sm font-semibold text-[#1D1F20]">
-                Select PDF Source
-              </h2>
-            </div>
-            <span className="text-[11px] font-medium uppercase tracking-wider text-[#6B7280]">
-              Invoice Input
+          <div className="mb-3 flex items-center gap-2">
+            <span className="flex h-5 w-5 items-center justify-center rounded border border-[#BFDBFE] bg-[#EFF6FF] text-[11px] font-bold text-[#0051C3]">
+              2
             </span>
+            <h2 className="text-sm font-semibold text-[#111827]">
+              PDF Source
+            </h2>
           </div>
 
           <div className="mb-4 grid grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => setSourceMode("drive")}
-              className={`flex flex-col items-center justify-center gap-2 rounded-lg border px-4 py-4 text-center transition ${
+              className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-3 text-xs font-semibold transition ${
                 sourceMode === "drive"
-                  ? "border-[#F6821F] bg-[#FFF9F5] text-[#1D1F20] ring-1 ring-[#F6821F]"
+                  ? "border-[#F6821F] bg-[#FFF9F5] text-[#111827] ring-1 ring-[#F6821F]"
                   : "border-[#E5E7EB] bg-[#FAFAFA] text-[#4B5563] hover:border-[#D1D5DB] hover:bg-white"
               }`}
             >
-              <div
-                className={`flex h-9 w-9 items-center justify-center rounded-md ${
-                  sourceMode === "drive"
-                    ? "bg-[#F6821F] text-white"
-                    : "border border-[#E5E7EB] bg-white text-[#6B7280]"
+              <HardDrive
+                className={`h-4 w-4 ${
+                  sourceMode === "drive" ? "text-[#F6821F]" : "text-[#6B7280]"
                 }`}
-              >
-                <HardDrive className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold">Google Drive</p>
-                <p className="text-[11px] text-[#6B7280]">
-                  Paste Drive folder link
-                </p>
-              </div>
+              />
+              <span>Google Drive</span>
             </button>
 
             <button
               type="button"
               onClick={() => setSourceMode("local")}
-              className={`flex flex-col items-center justify-center gap-2 rounded-lg border px-4 py-4 text-center transition ${
+              className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-3 text-xs font-semibold transition ${
                 sourceMode === "local"
-                  ? "border-[#0051C3] bg-[#F5F9FF] text-[#1D1F20] ring-1 ring-[#0051C3]"
+                  ? "border-[#0051C3] bg-[#F5F9FF] text-[#111827] ring-1 ring-[#0051C3]"
                   : "border-[#E5E7EB] bg-[#FAFAFA] text-[#4B5563] hover:border-[#D1D5DB] hover:bg-white"
               }`}
             >
-              <div
-                className={`flex h-9 w-9 items-center justify-center rounded-md ${
-                  sourceMode === "local"
-                    ? "bg-[#0051C3] text-white"
-                    : "border border-[#E5E7EB] bg-white text-[#6B7280]"
+              <FolderOpen
+                className={`h-4 w-4 ${
+                  sourceMode === "local" ? "text-[#0051C3]" : "text-[#6B7280]"
                 }`}
-              >
-                <FolderOpen className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold">Local PDFs</p>
-                <p className="text-[11px] text-[#6B7280]">
-                  Select folder or files
-                </p>
-              </div>
+              />
+              <span>Local PDFs</span>
             </button>
           </div>
 
           {sourceMode === "drive" ? (
-            <div className="space-y-3.5">
-              {authStatus.loading ? (
-                <p className="text-xs text-[#6B7280]">
-                  Checking Google Drive status...
-                </p>
-              ) : authStatus.apiKeyConfigured ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-xs text-[#1E40AF]">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <CheckCircle2 className="h-4 w-4 text-[#0051C3]" />
-                    Ready for Drive folders shared as &ldquo;Anyone with the
-                    link&rdquo;
-                  </span>
-                </div>
-              ) : (
-                <div className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#92400E]">
-                  <p className="font-semibold">
-                    Google Drive not configured yet
-                  </p>
-                  <p className="mt-1">
-                    Add <code>GOOGLE_API_KEY</code> in{" "}
-                    <code>server/.dev.vars</code> (or Worker secrets) for shared
-                    Drive links.
-                  </p>
+            <div className="space-y-3">
+              {!authStatus.loading && !authStatus.apiKeyConfigured && (
+                <div className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs text-[#92400E]">
+                  Set <code>GOOGLE_API_KEY</code> on the server to use Drive links.
                 </div>
               )}
 
@@ -551,30 +489,26 @@ export function GstFillerApp() {
                   htmlFor="gst-folder-url"
                   className="mb-1.5 block text-xs font-medium text-[#374151]"
                 >
-                  Google Drive Folder URL or Folder ID
+                  Drive Folder URL or ID
                 </label>
                 <input
                   id="gst-folder-url"
                   type="text"
                   value={folderInput}
                   onChange={(e) => setFolderInput(e.target.value)}
-                  placeholder="https://drive.google.com/drive/folders/1AbC..."
-                  className="w-full rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#1D1F20] outline-none transition focus:border-[#0051C3] focus:ring-2 focus:ring-[#0051C3]/15"
+                  placeholder="https://drive.google.com/drive/folders/..."
+                  className="w-full rounded-md border border-[#D1D5DB] bg-white px-3 py-2 text-sm text-[#111827] outline-none transition focus:border-[#0051C3] focus:ring-2 focus:ring-[#0051C3]/15"
                 />
               </div>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[#D1D5DB] bg-[#FAFAFA] px-4 py-5 text-center">
-              <FileText className="mb-2 h-6 w-6 text-[#0051C3]" />
-              <span className="text-sm font-medium text-[#1D1F20]">
+              <span className="text-sm font-medium text-[#111827]">
                 {localPdfs.length > 0
                   ? `${localPdfs.length} PDF file(s) selected`
-                  : "Upload a folder or select PDF invoices"}
+                  : "Select PDF folder or files"}
               </span>
-              <span className="mt-1 text-xs text-[#6B7280]">
-                Only PDFs matching your Excel invoice numbers will be parsed
-              </span>
-              <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2.5">
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#0051C3] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#003E99]">
                   <FolderOpen className="h-3.5 w-3.5" />
                   Select Folder
@@ -591,7 +525,7 @@ export function GstFillerApp() {
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#D1D5DB] bg-white px-3.5 py-2 text-xs font-semibold text-[#374151] transition hover:bg-[#F9FAFB]">
                   <FileText className="h-3.5 w-3.5" />
-                  Select PDF Files
+                  Select Files
                   <input
                     type="file"
                     accept=".pdf,application/pdf"
@@ -609,7 +543,7 @@ export function GstFillerApp() {
       {/* Action + Progress */}
       <div className="flex flex-col gap-3 rounded-lg border border-[#E5E7EB] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex-1">
-          {isProcessing ? (
+          {isProcessing && (
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-medium text-[#374151]">
                 <span className="flex items-center gap-1.5">
@@ -625,12 +559,6 @@ export function GstFillerApp() {
                 />
               </div>
             </div>
-          ) : (
-            <p className="text-xs text-[#4B5563] sm:text-sm">
-              Matches by <strong className="text-[#1D1F20]">INVOICE/BILL NO</strong> and fills{" "}
-              <strong className="text-[#1D1F20]">CGST, SGST, UGST, IGST</strong> without changing any
-              other data.
-            </p>
           )}
         </div>
 
@@ -642,7 +570,7 @@ export function GstFillerApp() {
             className="inline-flex items-center justify-center gap-2 rounded-md bg-[#F6821F] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#E06D0B] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Play className="h-4 w-4" />
-            {isProcessing ? "Processing..." : "Extract & Fill GST"}
+            {isProcessing ? "Processing…" : "Extract & Fill GST"}
           </button>
 
           {downloadData && (
@@ -654,12 +582,12 @@ export function GstFillerApp() {
                 className="inline-flex items-center justify-center gap-2 rounded-md border border-[#0051C3] bg-white px-4 py-2 text-sm font-semibold text-[#0051C3] transition hover:bg-[#EFF6FF] disabled:opacity-60"
               >
                 <ShieldCheck className="h-4 w-4" />
-                {isReverifying ? "Verifying..." : "Reverify"}
+                {isReverifying ? "Verifying…" : "Reverify"}
               </button>
               <button
                 type="button"
                 onClick={handleDownload}
-                className="inline-flex items-center justify-center gap-2 rounded-md bg-[#1D1F20] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#374151]"
+                className="inline-flex items-center justify-center gap-2 rounded-md bg-[#111827] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#374151]"
               >
                 <Download className="h-4 w-4" />
                 Download Excel

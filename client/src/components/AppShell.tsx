@@ -371,11 +371,6 @@ export function AppShell({ children, onReady }: AppShellProps) {
       <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
         {children}
       </main>
-
-      <footer className="border-t border-[#e5e7eb] bg-white py-4 text-center text-xs text-[#6b7280]">
-        Designed &amp; crafted by{" "}
-        <span className="font-semibold text-[#111827]">Tabrez</span>
-      </footer>
     </div>
   );
 }

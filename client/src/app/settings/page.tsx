@@ -621,6 +621,11 @@ export default function SettingsPage() {
             </form>
           </>
         )}
+
+        <p className="pt-4 text-center text-xs text-[#6b7280]">
+          Designed &amp; crafted by{" "}
+          <span className="font-semibold text-[#111827]">Tabrez</span>
+        </p>
       </div>
     </AppShell>
   );

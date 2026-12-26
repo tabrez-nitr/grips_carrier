@@ -51,6 +51,19 @@ export function RecordDetailPanel({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [renderedEntry, setRenderedEntry] = useState<VehicleEntry | null>(entry);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (entry) {
+      setRenderedEntry(entry);
+      const raf = window.requestAnimationFrame(() => setVisible(true));
+      return () => window.cancelAnimationFrame(raf);
+    }
+    setVisible(false);
+    const timer = window.setTimeout(() => setRenderedEntry(null), 200);
+    return () => window.clearTimeout(timer);
+  }, [entry]);
 
   useEffect(() => {
     setDeleteError(null);
@@ -68,14 +81,15 @@ export function RecordDetailPanel({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [entry, confirmOpen, onClose]);
 
-  if (!entry) return null;
+  if (!renderedEntry) return null;
+
+  const activeEntry = entry ?? renderedEntry;
 
   async function handleConfirmDelete() {
-    if (!entry) return;
     setDeleting(true);
     setDeleteError(null);
     try {
-      await onDelete(entry);
+      await onDelete(activeEntry);
       setConfirmOpen(false);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Failed to delete entry.");
@@ -86,28 +100,35 @@ export function RecordDetailPanel({
 
   return (
     <>
-      {/* Backdrop on mobile / subtle click-outside on desktop */}
+      {/* Blurred backdrop */}
       <div
-        className="fixed inset-0 z-40 bg-black/30 lg:bg-black/15"
+        className={`fixed inset-0 z-40 bg-black/35 backdrop-blur-sm transition-opacity duration-200 ease-out lg:bg-black/20 ${
+          visible ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Panel: full-screen on phones, right-hand drawer on desktop */}
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Details for ${entry.vehicle_no}`}
-        className="fixed inset-0 lg:inset-y-0 lg:left-auto lg:right-0 z-50 w-full lg:max-w-[440px] bg-white lg:border-l border-[#e2e4e8] shadow-xl flex flex-col"
-      >
+      {/* Mobile: centered animated popup | Desktop (lg+): right-hand slide-over drawer */}
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 lg:p-0 lg:justify-end pointer-events-none">
+        <aside
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Details for ${activeEntry.vehicle_no}`}
+          className={`pointer-events-auto w-full max-w-[460px] max-h-[88vh] rounded-2xl border border-[#e5e7eb] bg-white shadow-2xl flex flex-col overflow-hidden transition-all duration-200 ease-out lg:max-w-[440px] lg:h-full lg:max-h-none lg:rounded-none lg:border-y-0 lg:border-r-0 lg:border-l ${
+            visible
+              ? "opacity-100 scale-100 translate-y-0 lg:translate-x-0"
+              : "opacity-0 scale-95 translate-y-4 lg:scale-100 lg:translate-y-0 lg:translate-x-full"
+          }`}
+        >
         {/* Header */}
         <div className="px-4 sm:px-5 py-4 border-b border-[#e2e4e8] flex items-start justify-between gap-3 bg-white">
           <div className="min-w-0">
             <p className="text-xs font-medium text-[#525866] uppercase tracking-wide tabular-nums">
-              S.No #{entry.serial_no}
+              S.No #{activeEntry.serial_no}
             </p>
             <h2 className="mt-0.5 text-xl font-bold text-[#1a1d20] tracking-tight break-words">
-              {entry.vehicle_no}
+              {activeEntry.vehicle_no}
             </h2>
           </div>
           <button
@@ -123,18 +144,18 @@ export function RecordDetailPanel({
         {/* Action bar */}
         <div className="px-4 sm:px-5 py-3 bg-[#f7f7f8] border-b border-[#e2e4e8] flex flex-wrap items-center gap-2">
           <Link
-            href={`/entries/edit/?id=${entry.id}`}
+            href={`/entries/edit/?id=${activeEntry.id}`}
             className="btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm no-underline"
           >
             <Pencil className="w-3.5 h-3.5" />
             <span>Edit</span>
           </Link>
           <Link
-            href={`/entries/edit/?id=${entry.id}&focus=payment_date`}
+            href={`/entries/edit/?id=${activeEntry.id}&focus=payment_date`}
             className="btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm no-underline"
           >
             <CalendarPlus className="w-3.5 h-3.5" />
-            <span>{entry.payment_date ? "Edit payment date" : "Add payment date"}</span>
+            <span>{activeEntry.payment_date ? "Edit payment date" : "Add payment date"}</span>
           </Link>
         </div>
 
@@ -152,12 +173,12 @@ export function RecordDetailPanel({
               Vehicle details
             </h3>
             <dl className="border border-[#e2e4e8] rounded-md px-3.5 bg-white">
-              <DetailRow label="S.No" value={`#${entry.serial_no}`} />
-              <DetailRow label="Date" value={formatDisplayDate(entry.entry_date)} />
-              <DetailRow label="Vehicle No." value={entry.vehicle_no} />
-              <DetailRow label="L/R" value={entry.lr_no ?? "—"} />
-              <DetailRow label={partyLabel} value={entry.party_name ?? "—"} />
-              <DetailRow label="Rate" value={formatRupees(entry.rate_paise)} />
+              <DetailRow label="S.No" value={`#${activeEntry.serial_no}`} />
+              <DetailRow label="Date" value={formatDisplayDate(activeEntry.entry_date)} />
+              <DetailRow label="Vehicle No." value={activeEntry.vehicle_no} />
+              <DetailRow label="L/R" value={activeEntry.lr_no ?? "—"} />
+              <DetailRow label={partyLabel} value={activeEntry.party_name ?? "—"} />
+              <DetailRow label="Rate" value={formatRupees(activeEntry.rate_paise)} />
             </dl>
           </section>
 
@@ -167,17 +188,17 @@ export function RecordDetailPanel({
               Amounts
             </h3>
             <dl className="border border-[#e2e4e8] rounded-md px-3.5 bg-white">
-              <DetailRow label="Cash" value={formatRupees(entry.cash_paise)} />
-              <DetailRow label="Diesel" value={formatRupees(entry.diesel_paise)} />
-              <DetailRow label="TC" value={formatRupees(entry.tc_paise)} />
-              <DetailRow label="TDS" value={formatRupees(entry.tds_paise)} />
-              <DetailRow label="Extra" value={formatRupees(entry.extra_paise)} />
+              <DetailRow label="Cash" value={formatRupees(activeEntry.cash_paise)} />
+              <DetailRow label="Diesel" value={formatRupees(activeEntry.diesel_paise)} />
+              <DetailRow label="TC" value={formatRupees(activeEntry.tc_paise)} />
+              <DetailRow label="TDS" value={formatRupees(activeEntry.tds_paise)} />
+              <DetailRow label="Extra" value={formatRupees(activeEntry.extra_paise)} />
               <DetailRow
                 label="A/C (Account)"
                 value={
                   <span className="inline-flex items-center gap-2 justify-end flex-wrap">
-                    <MarkerBadge marker={entry.account_marker} />
-                    <span>{formatRupees(entry.account_paise)}</span>
+                    <MarkerBadge marker={activeEntry.account_marker} />
+                    <span>{formatRupees(activeEntry.account_paise)}</span>
                   </span>
                 }
               />
@@ -185,7 +206,7 @@ export function RecordDetailPanel({
                 label="Total Advance"
                 value={
                   <span className="font-bold text-[#1a1d20]">
-                    {formatRupees(entry.total_advance_paise)}
+                    {formatRupees(activeEntry.total_advance_paise)}
                   </span>
                 }
               />
@@ -201,15 +222,15 @@ export function RecordDetailPanel({
               <DetailRow
                 label="Payment Date"
                 value={
-                  entry.payment_date
-                    ? formatDisplayDate(entry.payment_date)
+                  activeEntry.payment_date
+                    ? formatDisplayDate(activeEntry.payment_date)
                     : "Not entered"
                 }
               />
               <div className="py-2.5">
                 <dt className="text-sm text-[#525866]">Remarks</dt>
                 <dd className="mt-1 text-sm text-[#1a1d20] whitespace-pre-wrap break-words">
-                  {entry.remarks ?? "—"}
+                  {activeEntry.remarks ?? "—"}
                 </dd>
               </div>
             </dl>
@@ -227,14 +248,15 @@ export function RecordDetailPanel({
             </button>
           </div>
         </div>
-      </aside>
+        </aside>
+      </div>
 
       <ConfirmDialog
         open={confirmOpen}
-        title={`Delete entry #${entry.serial_no}?`}
-        description={`This will permanently remove vehicle ${entry.vehicle_no} dated ${formatDisplayDate(
-          entry.entry_date
-        )}. Its serial number (#${entry.serial_no}) will not be reused.`}
+        title={`Delete entry #${activeEntry.serial_no}?`}
+        description={`This will permanently remove vehicle ${activeEntry.vehicle_no} dated ${formatDisplayDate(
+          activeEntry.entry_date
+        )}. Its serial number (#${activeEntry.serial_no}) will not be reused.`}
         confirmLabel="Delete entry"
         destructive
         busy={deleting}

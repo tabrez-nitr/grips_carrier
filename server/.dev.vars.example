@@ -1,0 +1,14 @@
+# Copy this file to .dev.vars for local development only.
+# NEVER commit .dev.vars or real secrets to version control.
+# For production, set secrets using:
+#   npx wrangler secret put OWNER_USERNAME
+#   npx wrangler secret put OWNER_PASSWORD
+
+OWNER_USERNAME=owner
+OWNER_PASSWORD=change-this-local-password
+# Optional: use salted SHA-256 hash instead of plain OWNER_PASSWORD:
+# OWNER_PASSWORD_HASH=sha256$<salt>$<hex_digest>
+# Optional: session lifetime in hours (default 720 = 30 days)
+SESSION_TTL_HOURS=720
+# Optional: enables Google Drive folder mode in the GST Filler section (read-only)
+# GOOGLE_API_KEY=your-google-drive-api-key

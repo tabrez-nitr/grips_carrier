@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/.venv/
+.venv/
+
+# Build outputs
+client/.next/
+client/out/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local secrets & Cloudflare state
+.env
+.env.*
+!.env.example
+.dev.vars
+server/.dev.vars
+.wrangler/
+server/.wrangler/
+server/.local_dev.sqlite
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+backup-*.sql
+
+# OS files
+.DS_Store

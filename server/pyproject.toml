@@ -1,0 +1,16 @@
+[project]
+name = "transport-register-api"
+version = "1.0.0"
+description = "Transport Register FastAPI backend on Cloudflare Python Workers with D1"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+    "pytest>=8.0.0",
+    "httpx>=0.27.0",
+]

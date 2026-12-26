@@ -1,0 +1,246 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { CalendarPlus, Pencil, Trash2, X } from "lucide-react";
+import { formatDisplayDate } from "@/lib/dates";
+import { formatRupees } from "@/lib/money";
+import type { VehicleEntry } from "@/lib/types";
+import { ConfirmDialog } from "./ConfirmDialog";
+
+interface RecordDetailPanelProps {
+  entry: VehicleEntry | null;
+  partyLabel: string;
+  onClose: () => void;
+  onDelete: (entry: VehicleEntry) => Promise<void>;
+}
+
+function DetailRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-2 border-b border-[#f0f1f3] last:border-b-0">
+      <dt className="text-sm text-[#525866] shrink-0">{label}</dt>
+      <dd className="text-sm font-medium text-[#1a1d20] text-right tabular-nums break-words min-w-0">
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+function MarkerBadge({ marker }: { marker: "green" | "yellow" | null }) {
+  if (!marker) return null;
+  if (marker === "green") {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-[#dcfce7] text-[#166534] border border-[#86efac]">
+        Green
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-[#fef9c3] text-[#854d0e] border border-[#fde047]">
+      Yellow
+    </span>
+  );
+}
+
+export function RecordDetailPanel({
+  entry,
+  partyLabel,
+  onClose,
+  onDelete,
+}: RecordDetailPanelProps) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDeleteError(null);
+    setConfirmOpen(false);
+  }, [entry?.id]);
+
+  useEffect(() => {
+    if (!entry) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && !confirmOpen) {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [entry, confirmOpen, onClose]);
+
+  if (!entry) return null;
+
+  async function handleConfirmDelete() {
+    if (!entry) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await onDelete(entry);
+      setConfirmOpen(false);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Failed to delete entry.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <>
+      {/* Backdrop on mobile / subtle click-outside on desktop */}
+      <div
+        className="fixed inset-0 z-40 bg-black/30 lg:bg-black/15"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      {/* Panel: full-screen on phones, right-hand drawer on desktop */}
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Details for ${entry.vehicle_no}`}
+        className="fixed inset-0 lg:inset-y-0 lg:left-auto lg:right-0 z-50 w-full lg:max-w-[440px] bg-white lg:border-l border-[#e2e4e8] shadow-xl flex flex-col"
+      >
+        {/* Header */}
+        <div className="px-4 sm:px-5 py-4 border-b border-[#e2e4e8] flex items-start justify-between gap-3 bg-white">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#525866] uppercase tracking-wide tabular-nums">
+              S.No #{entry.serial_no}
+            </p>
+            <h2 className="mt-0.5 text-xl font-bold text-[#1a1d20] tracking-tight break-words">
+              {entry.vehicle_no}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close details panel"
+            className="p-2 rounded-md border border-[#e2e4e8] text-[#525866] hover:text-[#1a1d20] hover:bg-[#f7f7f8] shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Action bar */}
+        <div className="px-4 sm:px-5 py-3 bg-[#f7f7f8] border-b border-[#e2e4e8] flex flex-wrap items-center gap-2">
+          <Link
+            href={`/entries/edit/?id=${entry.id}`}
+            className="btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm no-underline"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>Edit</span>
+          </Link>
+          <Link
+            href={`/entries/edit/?id=${entry.id}&focus=payment_date`}
+            className="btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm no-underline"
+          >
+            <CalendarPlus className="w-3.5 h-3.5" />
+            <span>{entry.payment_date ? "Edit payment date" : "Add payment date"}</span>
+          </Link>
+        </div>
+
+        {/* Scrollable details */}
+        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-5 space-y-6">
+          {deleteError && (
+            <div className="p-3 rounded-md border border-[#fecaca] bg-[#fef2f2] text-sm text-[#b91c1c]">
+              {deleteError}
+            </div>
+          )}
+
+          {/* Section 1: Vehicle details */}
+          <section>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#525866] mb-2">
+              Vehicle details
+            </h3>
+            <dl className="border border-[#e2e4e8] rounded-md px-3.5 bg-white">
+              <DetailRow label="S.No" value={`#${entry.serial_no}`} />
+              <DetailRow label="Date" value={formatDisplayDate(entry.entry_date)} />
+              <DetailRow label="Vehicle No." value={entry.vehicle_no} />
+              <DetailRow label="L/R" value={entry.lr_no ?? "—"} />
+              <DetailRow label={partyLabel} value={entry.party_name ?? "—"} />
+              <DetailRow label="Rate" value={formatRupees(entry.rate_paise)} />
+            </dl>
+          </section>
+
+          {/* Section 2: Amounts */}
+          <section>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#525866] mb-2">
+              Amounts
+            </h3>
+            <dl className="border border-[#e2e4e8] rounded-md px-3.5 bg-white">
+              <DetailRow label="Cash" value={formatRupees(entry.cash_paise)} />
+              <DetailRow label="Diesel" value={formatRupees(entry.diesel_paise)} />
+              <DetailRow label="TC" value={formatRupees(entry.tc_paise)} />
+              <DetailRow label="TDS" value={formatRupees(entry.tds_paise)} />
+              <DetailRow label="Extra" value={formatRupees(entry.extra_paise)} />
+              <DetailRow
+                label="A/C (Account)"
+                value={
+                  <span className="inline-flex items-center gap-2 justify-end flex-wrap">
+                    <MarkerBadge marker={entry.account_marker} />
+                    <span>{formatRupees(entry.account_paise)}</span>
+                  </span>
+                }
+              />
+              <DetailRow
+                label="Total Advance"
+                value={
+                  <span className="font-bold text-[#1a1d20]">
+                    {formatRupees(entry.total_advance_paise)}
+                  </span>
+                }
+              />
+            </dl>
+          </section>
+
+          {/* Section 3: Payment and remarks */}
+          <section>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#525866] mb-2">
+              Payment and remarks
+            </h3>
+            <dl className="border border-[#e2e4e8] rounded-md px-3.5 bg-white">
+              <DetailRow
+                label="Payment Date"
+                value={
+                  entry.payment_date
+                    ? formatDisplayDate(entry.payment_date)
+                    : "Not entered"
+                }
+              />
+              <div className="py-2.5">
+                <dt className="text-sm text-[#525866]">Remarks</dt>
+                <dd className="mt-1 text-sm text-[#1a1d20] whitespace-pre-wrap break-words">
+                  {entry.remarks ?? "—"}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          {/* Danger zone */}
+          <div className="pt-2 border-t border-[#e2e4e8]">
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#b91c1c] hover:text-[#991b1b] py-1.5"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Delete entry</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title={`Delete entry #${entry.serial_no}?`}
+        description={`This will permanently remove vehicle ${entry.vehicle_no} dated ${formatDisplayDate(
+          entry.entry_date
+        )}. Its serial number (#${entry.serial_no}) will not be reused.`}
+        confirmLabel="Delete entry"
+        destructive
+        busy={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    </>
+  );
+}

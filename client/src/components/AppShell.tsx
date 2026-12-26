@@ -151,8 +151,13 @@ export function AppShell({ children, onReady }: AppShellProps) {
   if (checking) {
     return (
       <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-6">
-        <div className="flex flex-col items-center gap-3 text-sm text-[#4b5563]">
-          <div className="h-6 w-6 rounded-full border-2 border-[#e5e7eb] border-t-[#f57c1f] animate-spin" />
+        <div className="flex flex-col items-center gap-4 text-sm text-[#4b5563]">
+          <img
+            src="/logo.png?v=4"
+            alt="Grips Carrier"
+            className="w-20 h-20 rounded-2xl object-cover shadow-sm"
+          />
+          <div className="h-5 w-5 rounded-full border-2 border-[#e5e7eb] border-t-[#f57c1f] animate-spin" />
           <span>Loading Grips Carrier…</span>
         </div>
       </div>
@@ -192,7 +197,7 @@ export function AppShell({ children, onReady }: AppShellProps) {
               className="flex items-center gap-2.5 text-[#111827] hover:text-[#111827] no-underline shrink-0"
             >
               <img
-                src="/logo.png"
+                src="/logo.png?v=4"
                 alt="Grips Carrier"
                 className="w-8 h-8 rounded-lg object-cover shadow-xs shrink-0"
               />

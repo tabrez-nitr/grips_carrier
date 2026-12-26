@@ -50,7 +50,7 @@ export default function LoginPage() {
         {/* Brand */}
         <div className="flex items-center justify-center gap-2.5 mb-6">
           <img
-            src="/logo.png"
+            src="/logo.png?v=4"
             alt="Grips Carrier"
             className="w-9 h-9 rounded-lg object-cover shadow-xs shrink-0"
           />

@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
-  "name": "grips carrier",
+  "name": "grips-carrier",
   "main": "src/main.py",
   "compatibility_date": "2025-11-01",
   "compatibility_flags": ["python_workers"],
@@ -8,7 +8,7 @@
     {
       "binding": "DB",
       "database_name": "transport-register-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "0ffa4c09-8534-45bd-92cc-f46776376139",
       "migrations_dir": "migrations"
     }
   ],

@@ -26,22 +26,6 @@ function DetailRow({ label, value }: { label: string; value: React.ReactNode }) 
   );
 }
 
-function MarkerBadge({ marker }: { marker: "green" | "yellow" | null }) {
-  if (!marker) return null;
-  if (marker === "green") {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-[#dcfce7] text-[#166534] border border-[#86efac]">
-        Green
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-[#fef9c3] text-[#854d0e] border border-[#fde047]">
-      Yellow
-    </span>
-  );
-}
-
 export function RecordDetailPanel({
   entry,
   partyLabel,
@@ -155,7 +139,7 @@ export function RecordDetailPanel({
             className="btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm no-underline"
           >
             <CalendarPlus className="w-3.5 h-3.5" />
-            <span>{activeEntry.payment_date ? "Edit payment date" : "Add payment date"}</span>
+            <span>{activeEntry.payment_date ? "Edit advance pay date" : "Add advance pay date"}</span>
           </Link>
         </div>
 
@@ -177,7 +161,6 @@ export function RecordDetailPanel({
               <DetailRow label="Date" value={formatDisplayDate(activeEntry.entry_date)} />
               <DetailRow label="Vehicle No." value={activeEntry.vehicle_no} />
               <DetailRow label="L/R" value={activeEntry.lr_no ?? "—"} />
-              <DetailRow label={partyLabel} value={activeEntry.party_name ?? "—"} />
               <DetailRow label="Rate" value={formatRupees(activeEntry.rate_paise)} />
             </dl>
           </section>
@@ -195,12 +178,7 @@ export function RecordDetailPanel({
               <DetailRow label="Extra" value={formatRupees(activeEntry.extra_paise)} />
               <DetailRow
                 label="A/C (Account)"
-                value={
-                  <span className="inline-flex items-center gap-2 justify-end flex-wrap">
-                    <MarkerBadge marker={activeEntry.account_marker} />
-                    <span>{formatRupees(activeEntry.account_paise)}</span>
-                  </span>
-                }
+                value={formatRupees(activeEntry.account_paise)}
               />
               <DetailRow
                 label="Total Advance"
@@ -220,7 +198,7 @@ export function RecordDetailPanel({
             </h3>
             <dl className="border border-[#e2e4e8] rounded-md px-3.5 bg-white">
               <DetailRow
-                label="Payment Date"
+                label="Advance Pay Date"
                 value={
                   activeEntry.payment_date
                     ? formatDisplayDate(activeEntry.payment_date)

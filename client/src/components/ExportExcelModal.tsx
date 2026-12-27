@@ -42,7 +42,7 @@ export function ExportExcelModal({
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const hasSearchOrParty = Boolean(filters.q.trim() || filters.party.trim());
+  const hasSearchOrParty = Boolean(filters.q.trim());
 
   const dateError =
     fromDate && toDate && fromDate > toDate
@@ -210,9 +210,9 @@ export function ExportExcelModal({
       aria-modal="true"
       aria-labelledby="export-modal-title"
     >
-      <div className="bg-white border border-[#e2e4e8] rounded-lg shadow-xl max-w-lg w-full overflow-hidden">
+      <div className="bg-white border border-[#e2e4e8] rounded-lg shadow-xl max-w-lg w-full overflow-visible">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#e2e4e8] flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[#e2e4e8] rounded-t-lg flex items-center justify-between gap-3">
           <div>
             <h2 id="export-modal-title" className="text-base font-semibold text-[#1a1d20]">
               Export Register (Excel / PDF)
@@ -332,9 +332,8 @@ export function ExportExcelModal({
                 className="mt-0.5 rounded border-[#c9cdd4]"
               />
               <span>
-                Also apply active filters
-                {filters.q.trim() ? ` (search: "${filters.q.trim()}")` : ""}
-                {filters.party.trim() ? ` (${partyLabel}: "${filters.party.trim()}")` : ""}
+                Also apply active search filter
+                {filters.q.trim() ? ` ("${filters.q.trim()}")` : ""}
               </span>
             </label>
           )}
@@ -372,7 +371,7 @@ export function ExportExcelModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 bg-[#f7f7f8] border-t border-[#e2e4e8] flex flex-wrap items-center justify-end gap-2.5">
+        <div className="px-5 py-3.5 bg-[#f7f7f8] border-t border-[#e2e4e8] rounded-b-lg flex flex-wrap items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}

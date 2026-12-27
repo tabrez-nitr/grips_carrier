@@ -568,27 +568,7 @@ export default function SettingsPage() {
               </div>
 
               <div className="p-4 sm:p-5 space-y-5">
-                <div>
-                  <label
-                    htmlFor="settings-party-label"
-                    className="block text-sm font-medium text-[#1a1d20] mb-1"
-                  >
-                    Optional party field label
-                  </label>
-                    <input
-                      id="settings-party-label"
-                      type="text"
-                      maxLength={60}
-                      value={partyLabel}
-                      onChange={(e) => {
-                        setPartyLabel(e.target.value);
-                        setSuccess(null);
-                      }}
-                      className="input-control max-w-md"
-                    />
-                  </div>
-
-                  <div className="pt-4 border-t border-[#e2e4e8]">
+                  <div>
                     <label
                       htmlFor="settings-next-serial"
                       className="block text-sm font-medium text-[#1a1d20] mb-1"

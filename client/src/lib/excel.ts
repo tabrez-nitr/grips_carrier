@@ -19,9 +19,7 @@ const COLUMN_DEFS: Array<{
   { header: "Extra", width: 11 },
   { header: "A/C (Account)", width: 15 },
   { header: "Total Advance", width: 15 },
-  { header: "Party Name", width: 18 },
-  { header: "Payment Date", width: 14 },
-  { header: "Remarks", width: 28 },
+  { header: "Advance Pay Date", width: 16 },
 ];
 
 const THIN_BORDER: Partial<ExcelJS.Borders> = {
@@ -35,19 +33,6 @@ const HEADER_FILL: ExcelJS.Fill = {
   type: "pattern",
   pattern: "solid",
   fgColor: { argb: "FFF3F4F6" },
-};
-
-const MARKER_FILLS: Record<"green" | "yellow", ExcelJS.Fill> = {
-  green: {
-    type: "pattern",
-    pattern: "solid",
-    fgColor: { argb: "FFC6EFCE" },
-  },
-  yellow: {
-    type: "pattern",
-    pattern: "solid",
-    fgColor: { argb: "FFFFEB9C" },
-  },
 };
 
 function sanitizeLiteralText(value: string | null | undefined): string | null {
@@ -135,14 +120,12 @@ export async function generateTransportExcel(
       paiseToExcelNumber(entry.extra_paise),
       paiseToExcelNumber(entry.account_paise),
       paiseToExcelNumber(entry.total_advance_paise),
-      sanitizeLiteralText(entry.party_name),
       entry.payment_date ? isoToUtcDate(entry.payment_date) : null,
-      sanitizeLiteralText(entry.remarks),
     ]);
 
     row.height = 20;
 
-    for (let colIdx = 1; colIdx <= 15; colIdx++) {
+    for (let colIdx = 1; colIdx <= 13; colIdx++) {
       const cell = row.getCell(colIdx);
       cell.border = THIN_BORDER;
       cell.font = { color: { argb: "FF1A1D20" }, size: 10 };
@@ -152,20 +135,17 @@ export async function generateTransportExcel(
         // S.No integer
         cell.numFmt = "0";
         cell.alignment = { vertical: "middle", horizontal: "right" };
-      } else if (colIdx === 2 || colIdx === 14) {
+      } else if (colIdx === 2 || colIdx === 13) {
         // Real Excel date cells
         if (cell.value instanceof Date) {
           cell.numFmt = "dd/mm/yyyy";
         }
-      } else if (colIdx === 3 || colIdx === 5 || colIdx === 13 || colIdx === 15) {
+      } else if (colIdx === 3 || colIdx === 5) {
         // Force literal text storage (prevents leading zero stripping & formula interpretation)
         if (cell.value !== null && cell.value !== undefined) {
           const textValue = String(cell.value);
           cell.value = { richText: [{ text: textValue }] };
           cell.numFmt = "@";
-        }
-        if (colIdx === 15) {
-          cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
         }
       } else {
         // Numeric monetary columns: Rate, Cash, Diesel, TC, TDS, Extra, A/C, Total Advance
@@ -176,18 +156,12 @@ export async function generateTransportExcel(
         }
       }
     }
-
-    // Apply green/yellow marker fill independently of the A/C amount value
-    if (entry.account_marker === "green" || entry.account_marker === "yellow") {
-      const acCell = row.getCell(11);
-      acCell.fill = MARKER_FILLS[entry.account_marker];
-    }
   }
 
-  // Enable AutoFilter on the header row across all 15 columns
+  // Enable AutoFilter on the header row across all 13 columns
   sheet.autoFilter = {
     from: { row: 1, column: 1 },
-    to: { row: Math.max(1, entries.length + 1), column: 15 },
+    to: { row: Math.max(1, entries.length + 1), column: 13 },
   };
 
   const buffer = await workbook.xlsx.writeBuffer();

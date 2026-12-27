@@ -17,9 +17,7 @@ const HEADERS = [
   "Extra",
   "A/C",
   "Total Adv",
-  "Party",
-  "Pay Date",
-  "Remarks",
+  "Adv Pay Date",
 ];
 
 function formatPdfAmount(paise: number | null | undefined): string {
@@ -106,9 +104,7 @@ export function generateTransportPdf(
     formatPdfAmount(e.extra_paise),
     formatPdfAmount(e.account_paise),
     formatPdfAmount(e.total_advance_paise),
-    e.party_name ?? "",
     e.payment_date ? formatDisplayDate(e.payment_date, "") : "",
-    e.remarks ?? "",
   ]);
 
   autoTable(doc, {
@@ -146,20 +142,8 @@ export function generateTransportPdf(
       8: { halign: "right", cellWidth: 13 }, // TDS
       9: { halign: "right", cellWidth: 13 }, // Extra
       10: { halign: "right", cellWidth: 17 }, // A/C
-      11: { halign: "right", cellWidth: 19 }, // Total Adv
-      12: { cellWidth: 22 }, // Party
-      13: { cellWidth: 17 }, // Pay Date
-      14: { cellWidth: "auto" }, // Remarks
-    },
-    didParseCell(data) {
-      if (data.section === "body" && data.column.index === 10) {
-        const entry = entries[data.row.index];
-        if (entry?.account_marker === "green") {
-          data.cell.styles.fillColor = [198, 239, 206];
-        } else if (entry?.account_marker === "yellow") {
-          data.cell.styles.fillColor = [255, 235, 156];
-        }
-      }
+      11: { halign: "right", cellWidth: 22 }, // Total Adv
+      12: { cellWidth: 24 }, // Adv Pay Date
     },
     didDrawPage() {
       const pageCount = doc.getNumberOfPages();

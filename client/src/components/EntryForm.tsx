@@ -325,8 +325,8 @@ export function EntryForm({
         )}
 
         {/* Section 1: Vehicle details */}
-        <section className="border border-[#e2e4e8] rounded-lg bg-white overflow-hidden">
-          <div className="px-4 sm:px-5 py-3 bg-[#f7f7f8] border-b border-[#e2e4e8] flex items-center gap-2">
+        <section className="border border-[#e2e4e8] rounded-lg bg-white overflow-visible">
+          <div className="px-4 sm:px-5 py-3 bg-[#f7f7f8] border-b border-[#e2e4e8] rounded-t-lg flex items-center gap-2">
             <Truck className="w-4 h-4 text-[#f57c1f] shrink-0" />
             <h2 className="text-sm font-semibold text-[#1a1d20]">Vehicle details</h2>
           </div>
@@ -439,29 +439,6 @@ export function EntryForm({
               )}
             </div>
 
-            {/* Party Name */}
-            <div>
-              <label
-                htmlFor="entry-party-name"
-                className="block text-sm font-medium text-[#1a1d20] mb-1"
-              >
-                {partyLabel}
-              </label>
-              <input
-                id="entry-party-name"
-                type="text"
-                list="party-suggestions"
-                value={form.party_name}
-                onChange={(e) => setField("party_name", e.target.value)}
-                className="input-control"
-              />
-              <datalist id="party-suggestions">
-                {partySuggestions.map((p) => (
-                  <option key={p} value={p} />
-                ))}
-              </datalist>
-            </div>
-
             {/* Rate */}
             <AmountField
               id="entry-rate"
@@ -474,8 +451,8 @@ export function EntryForm({
         </section>
 
         {/* Section 2: Amounts */}
-        <section className="border border-[#e2e4e8] rounded-lg bg-white overflow-hidden">
-          <div className="px-4 sm:px-5 py-3 bg-[#f7f7f8] border-b border-[#e2e4e8] flex items-center gap-2">
+        <section className="border border-[#e2e4e8] rounded-lg bg-white overflow-visible">
+          <div className="px-4 sm:px-5 py-3 bg-[#f7f7f8] border-b border-[#e2e4e8] rounded-t-lg flex items-center gap-2">
             <IndianRupee className="w-4 h-4 text-[#f57c1f] shrink-0" />
             <h2 className="text-sm font-semibold text-[#1a1d20]">Amounts</h2>
           </div>
@@ -516,41 +493,13 @@ export function EntryForm({
               onChange={(v) => setField("extra", v)}
             />
 
-            {/* A/C (Account) with marker selector beside it */}
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
-              <div className="sm:col-span-7">
-                <AmountField
-                  id="entry-account"
-                  label="A/C (Account)"
-                  value={form.account}
-                  error={fieldErrors.account}
-                  onChange={(v) => setField("account", v)}
-                />
-              </div>
-              <div className="sm:col-span-5">
-                <label
-                  htmlFor="entry-account-marker"
-                  className="block text-sm font-medium text-[#1a1d20] mb-1"
-                >
-                  A/C Marker
-                </label>
-                <select
-                  id="entry-account-marker"
-                  value={form.account_marker}
-                  onChange={(e) =>
-                    setField(
-                      "account_marker",
-                      e.target.value as EntryFormData["account_marker"]
-                    )
-                  }
-                  className="input-control"
-                >
-                  <option value="">None</option>
-                  <option value="green">Green</option>
-                  <option value="yellow">Yellow</option>
-                </select>
-              </div>
-            </div>
+            <AmountField
+              id="entry-account"
+              label="A/C (Account)"
+              value={form.account}
+              error={fieldErrors.account}
+              onChange={(v) => setField("account", v)}
+            />
 
             <AmountField
               id="entry-total-advance"
@@ -563,8 +512,8 @@ export function EntryForm({
         </section>
 
         {/* Section 3: Payment and remarks */}
-        <section className="border border-[#e2e4e8] rounded-lg bg-white overflow-hidden">
-          <div className="px-4 sm:px-5 py-3 bg-[#f7f7f8] border-b border-[#e2e4e8] flex items-center gap-2">
+        <section className="border border-[#e2e4e8] rounded-lg bg-white overflow-visible">
+          <div className="px-4 sm:px-5 py-3 bg-[#f7f7f8] border-b border-[#e2e4e8] rounded-t-lg flex items-center gap-2">
             <CalendarCheck className="w-4 h-4 text-[#f57c1f] shrink-0" />
             <h2 className="text-sm font-semibold text-[#1a1d20]">
               Payment and remarks
@@ -576,7 +525,7 @@ export function EntryForm({
                 htmlFor="entry-payment-date"
                 className="block text-sm font-medium text-[#1a1d20] mb-1"
               >
-                Payment Date
+                Advance Pay Date
               </label>
               <DatePickerInput
                 ref={paymentDateRef}

@@ -134,7 +134,7 @@ export const DatePickerInput = forwardRef<HTMLButtonElement, DatePickerInputProp
       Boolean(min && todayIso < min) || Boolean(max && todayIso > max);
 
     return (
-      <div ref={containerRef} className={`relative ${className}`}>
+      <div ref={containerRef} className={`relative ${open ? "z-[100]" : ""} ${className}`}>
         <div className="relative flex items-center">
           <button
             ref={ref}
@@ -183,7 +183,7 @@ export const DatePickerInput = forwardRef<HTMLButtonElement, DatePickerInputProp
           <div
             role="dialog"
             aria-label="Choose date"
-            className="absolute left-0 z-50 mt-1.5 w-[280px] bg-white border border-[#e5e7eb] rounded-lg shadow-lg p-3"
+            className="animate-modal-in absolute left-0 z-[100] mt-1.5 w-[280px] bg-white border border-[#e5e7eb] rounded-xl shadow-xl p-3 origin-top-left"
           >
             {/* Month / Year header */}
             <div className="flex items-center justify-between gap-1 mb-2.5">

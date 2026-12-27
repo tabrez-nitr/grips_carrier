@@ -125,7 +125,7 @@ export function FilterBar({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
           {/* Search */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-4">
             <label
               htmlFor="filter-search"
               className="block text-xs font-medium text-[#525866] mb-1"
@@ -182,31 +182,8 @@ export function FilterBar({
             />
           </div>
 
-          {/* Party filter */}
-          <div className={`${mobileMoreOpen ? "block" : "hidden"} sm:block lg:col-span-2`}>
-            <label
-              htmlFor="filter-party"
-              className="block text-xs font-medium text-[#525866] mb-1"
-            >
-              {partyLabel}
-            </label>
-            <select
-              id="filter-party"
-              value={filters.party}
-              onChange={(e) => onChange({ party: e.target.value, page: 1 })}
-              className="input-control text-sm"
-            >
-              <option value="">All</option>
-              {parties.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </div>
-
           {/* Actions: More toggle on mobile, Clear on desktop */}
-          <div className="lg:col-span-1 flex items-center gap-2">
+          <div className="lg:col-span-2 flex items-center gap-2">
             <button
               type="button"
               onClick={() => setMobileMoreOpen((prev) => !prev)}
@@ -254,7 +231,7 @@ export function FilterBar({
                 <option value="serial_no:asc">S.No (low to high)</option>
                 <option value="vehicle_no:asc">Vehicle No. (A–Z)</option>
                 <option value="total_advance:desc">Total Advance (high to low)</option>
-                <option value="payment_date:desc">Payment Date (newest first)</option>
+                <option value="payment_date:desc">Advance Pay Date (newest first)</option>
               </select>
             </div>
           </div>
@@ -296,7 +273,7 @@ export function FilterBar({
             <option value="serial_no:asc">S.No (low to high)</option>
             <option value="vehicle_no:asc">Vehicle No. (A–Z)</option>
             <option value="total_advance:desc">Total Advance (high to low)</option>
-            <option value="payment_date:desc">Payment Date (newest first)</option>
+            <option value="payment_date:desc">Advance Pay Date (newest first)</option>
           </select>
         </div>
 

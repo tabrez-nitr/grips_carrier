@@ -50,18 +50,12 @@ export function RecordSummaryList({
                   : "hover:bg-[#f7f7f8]"
               }`}
             >
-              {/* Left block: Vehicle No. bold, grouped S.No / Date / L/R, optional party */}
+              {/* Left block: Vehicle No. bold, grouped S.No / Date / L/R */}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="text-[14px] sm:text-[16px] font-bold text-[#1a1d20] tracking-tight break-words">
                     {entry.vehicle_no}
                   </span>
-                  {entry.party_name && (
-                    <span className="inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded bg-[#f3f4f6] text-[11px] sm:text-xs font-medium text-[#374151]">
-                      <span className="sr-only">{partyLabel}: </span>
-                      {entry.party_name}
-                    </span>
-                  )}
                 </div>
 
                 <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-0.5 text-[11px] sm:text-[13px] text-[#525866] tabular-nums">
@@ -84,7 +78,7 @@ export function RecordSummaryList({
                         •
                       </span>
                       <span className="text-[#166534]">
-                        Paid {formatDisplayDate(entry.payment_date)}
+                        Adv Paid {formatDisplayDate(entry.payment_date)}
                       </span>
                     </>
                   )}

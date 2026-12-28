@@ -588,7 +588,7 @@ export default function SettingsPage() {
                       className="input-control max-w-[200px] tabular-nums"
                     />
                     <p className="mt-1 text-xs text-[#6b7280] tabular-nums">
-                      Highest used: {settings.max_used_serial === 0 ? "None" : `#${settings.max_used_serial}`}
+                      Highest used: {settings.max_used_serial === 0 ? "None" : `${settings.max_used_serial}`}
                     </p>
                   </div>
               </div>

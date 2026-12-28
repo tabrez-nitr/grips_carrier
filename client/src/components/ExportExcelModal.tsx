@@ -35,7 +35,6 @@ export function ExportExcelModal({
 }: ExportExcelModalProps) {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [applySearchFilters, setApplySearchFilters] = useState(true);
   const [matchingEntries, setMatchingEntries] = useState<VehicleEntry[] | null>(null);
   const [loadingCount, setLoadingCount] = useState(false);
@@ -54,7 +53,6 @@ export function ExportExcelModal({
     if (!open) return;
     setFromDate(filters.from_date || "");
     setToDate(filters.to_date || todayIso);
-    setSortOrder("asc");
     setApplySearchFilters(true);
     setError(null);
   }, [open, filters.from_date, filters.to_date, todayIso]);
@@ -90,7 +88,7 @@ export function ExportExcelModal({
           q: applySearchFilters ? filters.q : "",
           party: applySearchFilters ? filters.party : "",
           sort_by: "date",
-          sort_dir: sortOrder,
+          sort_dir: "asc",
         });
         if (!cancelled) {
           setMatchingEntries(res.items);
@@ -119,7 +117,6 @@ export function ExportExcelModal({
     applySearchFilters,
     filters.q,
     filters.party,
-    sortOrder,
     dateError,
     onUnauthorized,
   ]);
@@ -163,7 +160,7 @@ export function ExportExcelModal({
           q: applySearchFilters ? filters.q : "",
           party: applySearchFilters ? filters.party : "",
           sort_by: "date",
-          sort_dir: sortOrder,
+          sort_dir: "asc",
         });
         items = res.items;
       }
@@ -301,25 +298,6 @@ export function ExportExcelModal({
                 onChange={setToDate}
               />
             </div>
-          </div>
-
-          {/* Sort order in Excel */}
-          <div>
-            <label
-              htmlFor="export-sort-order"
-              className="block text-sm font-medium text-[#1a1d20] mb-1"
-            >
-              Row order in Excel
-            </label>
-            <select
-              id="export-sort-order"
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as "asc" | "desc")}
-              className="input-control text-sm"
-            >
-              <option value="asc">Date &amp; S.No ascending (oldest first, 1 → N)</option>
-              <option value="desc">Date &amp; S.No descending (newest first)</option>
-            </select>
           </div>
 
           {/* Optional search/party filter toggle */}

@@ -240,38 +240,63 @@ export function AppShell({ children, onReady }: AppShellProps) {
                 onClick={() => setAccountOpen((prev) => !prev)}
                 aria-expanded={accountOpen}
                 aria-haspopup="menu"
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#e2e4e8] bg-[#f7f7f8] hover:bg-[#f0f1f3] text-sm text-[#1a1d20] transition-colors"
+                className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-lg border border-[#e5e7eb] bg-white hover:bg-[#f8fafc] text-xs sm:text-sm text-[#111827] shadow-2xs transition-colors active:scale-[0.98]"
               >
-                <span className="max-w-[120px] truncate font-medium">{user.username}</span>
-                <ChevronDown className="w-3.5 h-3.5 text-[#525866]" />
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#fff7ed] border border-[#fed7aa] text-[#f57c1f] text-[11px] font-bold uppercase shrink-0">
+                  {user.username.charAt(0)}
+                </span>
+                <span className="max-w-[100px] truncate font-medium">
+                  {user.username}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-[#6b7280] transition-transform duration-200 ${
+                    accountOpen ? "rotate-180" : ""
+                  }`}
+                />
               </button>
 
               {accountOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-1.5 w-48 bg-white border border-[#e2e4e8] rounded-md shadow-md py-1 z-40"
+                  className="animate-modal-in absolute right-0 mt-2 w-56 bg-white border border-[#e5e7eb] rounded-xl shadow-xl p-1.5 z-50 origin-top-right"
                 >
-                  <div className="px-3 py-2 border-b border-[#e2e4e8]">
-                    <p className="text-xs text-[#6b7280]">Signed in as</p>
-                    <p className="text-sm font-medium text-[#1a1d20] truncate">
-                      {user.username}
-                    </p>
+                  <div className="flex items-center gap-2.5 px-2.5 py-2.5 mb-1 rounded-lg bg-[#f8fafc]">
+                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#f57c1f] text-white text-xs font-bold uppercase shrink-0 shadow-xs">
+                      {user.username.charAt(0)}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#111827] truncate leading-tight">
+                        {user.username}
+                      </p>
+                      <p className="text-[11px] text-[#6b7280] mt-0.5 leading-tight">
+                        Signed in
+                      </p>
+                    </div>
                   </div>
+
                   <Link
                     href="/settings/"
                     role="menuitem"
                     onClick={() => setAccountOpen(false)}
-                    className="block px-3 py-2 text-sm text-[#1a1d20] hover:bg-[#f7f7f8] no-underline"
+                    className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium text-[#111827] hover:bg-[#f3f4f6] no-underline transition-colors"
                   >
-                    Settings
+                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#f3f4f6] text-[#4b5563]">
+                      <Settings className="w-3.5 h-3.5" />
+                    </span>
+                    <span>Settings</span>
                   </Link>
+
+                  <div className="my-1 border-t border-[#f0f1f3]" />
+
                   <button
                     type="button"
                     role="menuitem"
                     onClick={handleLogout}
-                    className="w-full text-left flex items-center gap-2 px-3 py-2 text-sm text-[#b91c1c] hover:bg-[#fef2f2]"
+                    className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium text-[#dc2626] hover:bg-[#fef2f2] transition-colors"
                   >
-                    <LogOut className="w-3.5 h-3.5" />
+                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#fef2f2] text-[#dc2626]">
+                      <LogOut className="w-3.5 h-3.5" />
+                    </span>
                     <span>Sign out</span>
                   </button>
                 </div>

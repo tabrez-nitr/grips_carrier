@@ -109,7 +109,7 @@ export function RecordDetailPanel({
         <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-[#e2e4e8] flex items-start justify-between gap-3 bg-white">
           <div className="min-w-0">
             <p className="text-[11px] sm:text-xs font-medium text-[#525866] uppercase tracking-wide tabular-nums">
-              S.No #{activeEntry.serial_no}
+              S.No: {activeEntry.serial_no}
             </p>
             <h2 className="mt-0.5 text-lg sm:text-xl font-bold text-[#1a1d20] tracking-tight break-words">
               {activeEntry.vehicle_no}
@@ -157,7 +157,7 @@ export function RecordDetailPanel({
               Vehicle details
             </h3>
             <dl className="border border-[#e2e4e8] rounded-md px-3.5 bg-white">
-              <DetailRow label="S.No" value={`#${activeEntry.serial_no}`} />
+              <DetailRow label="S.No" value={`${activeEntry.serial_no}`} />
               <DetailRow label="Date" value={formatDisplayDate(activeEntry.entry_date)} />
               <DetailRow label="Vehicle No." value={activeEntry.vehicle_no} />
               <DetailRow label="L/R" value={activeEntry.lr_no ?? "—"} />
@@ -231,10 +231,10 @@ export function RecordDetailPanel({
 
       <ConfirmDialog
         open={confirmOpen}
-        title={`Delete entry #${activeEntry.serial_no}?`}
+        title={`Delete entry ${activeEntry.serial_no}?`}
         description={`This will permanently remove vehicle ${activeEntry.vehicle_no} dated ${formatDisplayDate(
           activeEntry.entry_date
-        )}. Its serial number (#${activeEntry.serial_no}) will not be reused.`}
+        )}. Its serial number (${activeEntry.serial_no}) will not be reused.`}
         confirmLabel="Delete entry"
         destructive
         busy={deleting}

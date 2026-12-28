@@ -51,7 +51,7 @@ function EditEntryContent() {
             <span>Back to register</span>
           </Link>
           <h1 className="text-xl sm:text-2xl font-bold text-[#1a1d20] tracking-tight">
-            {entry ? `Edit entry #${entry.serial_no}` : "Edit vehicle entry"}
+            {entry ? `Edit entry ${entry.serial_no}` : "Edit vehicle entry"}
           </h1>
         </div>
 

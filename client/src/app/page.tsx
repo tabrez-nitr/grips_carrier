@@ -166,7 +166,7 @@ function RegisterContent() {
   async function handleDelete(entry: VehicleEntry) {
     await api.deleteEntry(entry.id);
     setSelectedEntry(null);
-    setToast(`Deleted entry #${entry.serial_no} (${entry.vehicle_no}).`);
+    setToast(`Deleted entry ${entry.serial_no} (${entry.vehicle_no}).`);
     fetchList(filters);
     fetchParties();
   }

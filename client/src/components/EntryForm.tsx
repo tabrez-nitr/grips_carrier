@@ -254,7 +254,7 @@ export function EntryForm({
           setForm(fresh);
           setBaseline(JSON.stringify(fresh));
           setSuccessMsg(
-            `Saved entry #${saved.serial_no} for ${saved.vehicle_no}. Ready for next entry.`
+            `Saved entry ${saved.serial_no} for ${saved.vehicle_no}. Ready for next entry.`
           );
           vehicleInputRef.current?.focus();
         } else {

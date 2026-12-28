@@ -53,8 +53,11 @@ export function buildPdfFilename(
 }
 
 /**
- * Generate a clean landscape A4 PDF of the filtered Vehicle Register entries.
- * Never stores files on the server; runs entirely in the browser.
+ * Generate a styled, print-ready landscape A4 PDF of the Vehicle Register.
+ * - Centered Grips Carrier heading with date range below it
+ * - Thin orange brand stripe at top, dark slate table header, zebra rows
+ * - Bold Vehicle No., softly tinted Total Adv, green Adv Pay Date
+ * - Runs 100% in the browser; never stored on the server
  */
 export function generateTransportPdf(
   entries: VehicleEntry[],
@@ -68,17 +71,8 @@ export function generateTransportPdf(
   });
 
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const centerX = pageWidth / 2;
-
-  // Centered title & date range
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(15);
-  doc.setTextColor(17, 24, 39);
-  doc.text("Grips Carrier", centerX, 13, { align: "center" });
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  doc.setTextColor(75, 85, 99);
 
   const rangeLabel =
     fromDate && toDate
@@ -89,7 +83,30 @@ export function generateTransportPdf(
           ? `From ${formatDisplayDate(fromDate)}`
           : "All Entries";
 
-  doc.text(rangeLabel, centerX, 19, { align: "center" });
+  const drawHeader = () => {
+    // Thin Grips Carrier orange accent bar at the very top
+    doc.setFillColor(245, 124, 31);
+    doc.rect(0, 0, pageWidth, 2, "F");
+
+    // Centered Title
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(17);
+    doc.setTextColor(17, 24, 39);
+    doc.text("Grips Carrier", centerX, 12.5, { align: "center" });
+
+    // Centered Date Range
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(75, 85, 99);
+    doc.text(rangeLabel, centerX, 18.2, { align: "center" });
+
+    // Clean divider rule
+    doc.setDrawColor(229, 231, 235);
+    doc.setLineWidth(0.3);
+    doc.line(10, 21.5, pageWidth - 10, 21.5);
+  };
+
+  drawHeader();
 
   const body = entries.map((e) => [
     String(e.serial_no),
@@ -108,17 +125,17 @@ export function generateTransportPdf(
   ]);
 
   autoTable(doc, {
-    startY: 23,
+    startY: 25,
     head: [HEADERS],
     body,
     theme: "grid",
-    margin: { left: 10, right: 10, bottom: 14 },
+    margin: { top: 25, left: 10, right: 10, bottom: 14 },
     styles: {
       font: "helvetica",
-      fontSize: 7.2,
-      cellPadding: 1.6,
-      textColor: [26, 29, 32],
-      lineColor: [209, 213, 219],
+      fontSize: 7.8,
+      cellPadding: { top: 2.2, right: 2, bottom: 2.2, left: 2 },
+      textColor: [31, 41, 55],
+      lineColor: [229, 231, 235],
       lineWidth: 0.15,
       valign: "middle",
     },
@@ -126,40 +143,67 @@ export function generateTransportPdf(
       fillColor: [243, 244, 246],
       textColor: [17, 24, 39],
       fontStyle: "bold",
-      halign: "left",
-      lineColor: [156, 163, 175],
+      fontSize: 7.8,
+      cellPadding: { top: 2.8, right: 2, bottom: 2.8, left: 2 },
+      lineColor: [209, 213, 219],
       lineWidth: 0.2,
     },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
     columnStyles: {
-      0: { halign: "right", cellWidth: 10 }, // S.No
-      1: { cellWidth: 17 }, // Date
-      2: { cellWidth: 23 }, // Vehicle No.
-      3: { halign: "right", cellWidth: 14 }, // Rate
-      4: { cellWidth: 16 }, // L/R
-      5: { halign: "right", cellWidth: 15 }, // Cash
-      6: { halign: "right", cellWidth: 16 }, // Diesel
-      7: { halign: "right", cellWidth: 13 }, // TC
-      8: { halign: "right", cellWidth: 13 }, // TDS
-      9: { halign: "right", cellWidth: 13 }, // Extra
-      10: { halign: "right", cellWidth: 17 }, // A/C
-      11: { halign: "right", cellWidth: 22 }, // Total Adv
-      12: { cellWidth: 24 }, // Adv Pay Date
+      0: { halign: "center", cellWidth: 14, textColor: [75, 85, 99] }, // S.No
+      1: { halign: "center", cellWidth: 21 }, // Date
+      2: { halign: "left", cellWidth: 32, fontStyle: "bold", textColor: [17, 24, 39] }, // Vehicle No.
+      3: { halign: "right", cellWidth: 18 }, // Rate
+      4: { halign: "center", cellWidth: 20 }, // L/R
+      5: { halign: "right", cellWidth: 20 }, // Cash
+      6: { halign: "right", cellWidth: 21 }, // Diesel
+      7: { halign: "right", cellWidth: 17 }, // TC
+      8: { halign: "right", cellWidth: 17 }, // TDS
+      9: { halign: "right", cellWidth: 17 }, // Extra
+      10: { halign: "right", cellWidth: 23 }, // A/C
+      11: {
+        halign: "right",
+        cellWidth: 28,
+        fontStyle: "bold",
+        textColor: [17, 24, 39],
+        fillColor: [255, 247, 237],
+      }, // Total Adv
+      12: { halign: "center", cellWidth: "auto" }, // Adv Pay Date
+    },
+    didParseCell(data) {
+      if (data.section === "head") {
+        const colIdx = data.column.index;
+        if (colIdx === 0 || colIdx === 1 || colIdx === 4 || colIdx === 12) {
+          data.cell.styles.halign = "center";
+        } else if (colIdx === 2) {
+          data.cell.styles.halign = "left";
+        } else {
+          data.cell.styles.halign = "right";
+        }
+      }
+      if (data.section === "body" && data.column.index === 12 && data.cell.raw) {
+        data.cell.styles.textColor = [4, 120, 87];
+        data.cell.styles.fontStyle = "bold";
+      }
     },
     didDrawPage() {
-      const pageCount = doc.getNumberOfPages();
-      const pageHeight = doc.internal.pageSize.getHeight();
+      drawHeader();
+
+      // Subtle footer divider & labels
+      doc.setDrawColor(229, 231, 235);
+      doc.setLineWidth(0.25);
+      doc.line(10, pageHeight - 10, pageWidth - 10, pageHeight - 10);
+
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7.5);
       doc.setTextColor(107, 114, 128);
+      doc.text("Grips Carrier", 10, pageHeight - 5.5);
       doc.text(
-        `Grips Carrier — Generated ${new Date().toLocaleDateString("en-IN")}`,
-        10,
-        pageHeight - 6
-      );
-      doc.text(
-        `Page ${doc.getCurrentPageInfo().pageNumber} of ${pageCount}`,
+        `Page ${doc.getCurrentPageInfo().pageNumber} of ${doc.getNumberOfPages()}`,
         pageWidth - 10,
-        pageHeight - 6,
+        pageHeight - 5.5,
         { align: "right" }
       );
     },

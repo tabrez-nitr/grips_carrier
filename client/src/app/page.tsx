@@ -323,8 +323,14 @@ export default function RegisterPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-white flex items-center justify-center p-6 text-sm text-[#525866]">
-          Loading Transport Register…
+        <div className="min-h-screen bg-[#f8fafc] flex flex-col items-center justify-center gap-3 p-6 text-sm text-[#4b5563]">
+          <img
+            src="/logo.png?v=5"
+            alt="Grips Carrier"
+            className="w-20 h-20 rounded-2xl object-cover shadow-sm"
+          />
+          <div className="h-5 w-5 rounded-full border-2 border-[#e5e7eb] border-t-[#f57c1f] animate-spin" />
+          <span>Loading Grips Carrier…</span>
         </div>
       }
     >

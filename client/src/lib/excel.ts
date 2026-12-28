@@ -42,12 +42,6 @@ const ZEBRA_FILL: ExcelJS.Fill = {
   fgColor: { argb: "FFF8FAFC" },
 };
 
-const TOTAL_ADV_FILL: ExcelJS.Fill = {
-  type: "pattern",
-  pattern: "solid",
-  fgColor: { argb: "FFF3F4F6" },
-};
-
 function sanitizeLiteralText(value: string | null | undefined): string | null {
   if (value === null || value === undefined || value === "") return null;
   return String(value);
@@ -238,15 +232,6 @@ export async function generateTransportExcel(
         if (typeof cell.value === "number") {
           const isInteger = Number.isInteger(cell.value);
           cell.numFmt = isInteger ? "#,##0" : "#,##0.00";
-        }
-        if (colIdx === 12) {
-          cell.fill = TOTAL_ADV_FILL;
-          cell.font = {
-            name: "Calibri",
-            color: { argb: "FF111827" },
-            size: 10,
-            bold: true,
-          };
         }
       }
     }

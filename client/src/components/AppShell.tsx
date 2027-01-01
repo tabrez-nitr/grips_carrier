@@ -7,17 +7,33 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardList,
+  CloudOff,
   FileSpreadsheet,
   LogOut,
   Menu,
+  RefreshCw,
   Settings,
   X,
 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import {
+  isAutoBackupDue,
   loadBackupIntervalMinutes,
   runSilentFolderBackup,
 } from "@/lib/backup-folder";
+import {
+  clearAllOfflineData,
+  getCachedSettingsLocal,
+  getMeta,
+  setMeta,
+} from "@/lib/offline-store";
+import {
+  flushOutboxToServer,
+  getOfflineSummary,
+  setOfflineFlag,
+  syncMirrorFromServer,
+} from "@/lib/offline-sync";
+import { ConfirmDialog } from "./ConfirmDialog";
 import type { AppSettings, AuthMeResponse } from "@/lib/types";
 
 interface AppShellProps {
@@ -56,6 +72,13 @@ export function AppShell({ children, onReady }: AppShellProps) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [offlineStatus, setOfflineStatus] = useState<{
+    offline: boolean;
+    pendingCount: number;
+    conflictCount: number;
+  }>({ offline: false, pendingCount: 0, conflictCount: 0 });
+  const [syncingNow, setSyncingNow] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -70,17 +93,34 @@ export function AppShell({ children, onReady }: AppShellProps) {
         const [me, s] = await Promise.all([api.getMe(), api.getSettings()]);
         if (cancelled) return;
         cachedContext = { user: me, settings: s };
+        void setMeta("user", me);
         setUser(me);
         setSettings(s);
         setChecking(false);
         onReady?.({ user: me, settings: s });
       } catch (err) {
         if (cancelled) return;
-        cachedContext = null;
         if (err instanceof ApiError && err.status === 401) {
+          cachedContext = null;
           router.replace("/login/");
           return;
         }
+        // Fallback to cached local session during backend/DB/network outage
+        const [cachedUser, cachedSettings] = await Promise.all([
+          getMeta<AuthMeResponse>("user"),
+          getCachedSettingsLocal(),
+        ]);
+        if (cancelled) return;
+        if (cachedUser && cachedSettings) {
+          setOfflineFlag(true);
+          cachedContext = { user: cachedUser, settings: cachedSettings };
+          setUser(cachedUser);
+          setSettings(cachedSettings);
+          setChecking(false);
+          onReady?.({ user: cachedUser, settings: cachedSettings });
+          return;
+        }
+        cachedContext = null;
         setAuthError(
           err instanceof Error
             ? err.message
@@ -106,39 +146,133 @@ export function AppShell({ children, onReady }: AppShellProps) {
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
-  // Global periodic incremental backup runner (active on Register, GST Filler, Settings, etc.)
+  // Global persistent periodic backup runner (survives page navigation & tab sleep)
   useEffect(() => {
     if (!user) return;
-    let timerId: number | null = null;
+    let pollId: number | null = null;
 
-    function startTimer() {
-      if (timerId !== null) {
-        window.clearInterval(timerId);
-        timerId = null;
+    function maybeRun() {
+      if (isAutoBackupDue()) {
+        void runSilentFolderBackup();
       }
-      const minutes = loadBackupIntervalMinutes();
-      if (minutes <= 0) return;
-      timerId = window.setInterval(() => {
-        void runSilentFolderBackup().catch(() => {});
-      }, minutes * 60 * 1000);
     }
 
-    startTimer();
-    window.addEventListener("tr-backup-settings-changed", startTimer);
+    function startScheduler() {
+      if (pollId !== null) {
+        window.clearInterval(pollId);
+        pollId = null;
+      }
+      if (loadBackupIntervalMinutes() <= 0) return;
+      maybeRun();
+      // Poll every 30s against persisted localStorage timestamp so route changes never reset it
+      pollId = window.setInterval(maybeRun, 30_000);
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        maybeRun();
+      }
+    }
+
+    startScheduler();
+    window.addEventListener("tr-backup-settings-changed", startScheduler);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      if (timerId !== null) window.clearInterval(timerId);
-      window.removeEventListener("tr-backup-settings-changed", startTimer);
+      if (pollId !== null) window.clearInterval(pollId);
+      window.removeEventListener("tr-backup-settings-changed", startScheduler);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [user]);
 
-  async function handleLogout() {
+  // Background full/delta mirror sync & offline outbox auto-replay
+  useEffect(() => {
+    if (!user) return;
+    let disposed = false;
+    let retryId: number | null = null;
+
+    async function refreshStatus() {
+      const summary = await getOfflineSummary();
+      if (!disposed) setOfflineStatus(summary);
+      if (retryId !== null) {
+        window.clearInterval(retryId);
+        retryId = null;
+      }
+      // Only poll health/retry when offline or queued changes exist
+      if (summary.offline || summary.pendingCount > 0) {
+        retryId = window.setInterval(() => {
+          void flushOutboxToServer().then(() => refreshStatus());
+        }, 20_000);
+      }
+    }
+
+    async function initialSync() {
+      await flushOutboxToServer();
+      await syncMirrorFromServer();
+      await refreshStatus();
+    }
+
+    function onOnline() {
+      void flushOutboxToServer().then(() => refreshStatus());
+    }
+
+    function onStatusChange() {
+      void refreshStatus();
+    }
+
+    function onVisibility() {
+      if (document.visibilityState === "visible") {
+        void flushOutboxToServer().then(() => refreshStatus());
+      }
+    }
+
+    void initialSync();
+    window.addEventListener("online", onOnline);
+    window.addEventListener("tr-offline-status-changed", onStatusChange);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      disposed = true;
+      if (retryId !== null) window.clearInterval(retryId);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("tr-offline-status-changed", onStatusChange);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [user]);
+
+  async function handleManualSync() {
+    if (syncingNow) return;
+    setSyncingNow(true);
+    try {
+      await flushOutboxToServer();
+      await syncMirrorFromServer();
+      setOfflineStatus(await getOfflineSummary());
+    } finally {
+      setSyncingNow(false);
+    }
+  }
+
+  async function performLogout() {
     try {
       await api.logout();
+    } catch {
+      // Allow logout even if offline
     } finally {
       clearAppAuthCache();
+      await clearAllOfflineData();
+      setLogoutConfirmOpen(false);
       setAccountOpen(false);
       router.replace("/login/");
     }
+  }
+
+  async function handleLogout() {
+    const summary = await getOfflineSummary();
+    if (summary.pendingCount > 0 || summary.conflictCount > 0) {
+      setAccountOpen(false);
+      setLogoutConfirmOpen(true);
+      return;
+    }
+    await performLogout();
   }
 
   function isActive(href: string): boolean {
@@ -393,9 +527,57 @@ export function AppShell({ children, onReady }: AppShellProps) {
         />
       )}
 
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
+      <main
+        key={pathname}
+        className="animate-page-in flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 py-6"
+      >
+        {(offlineStatus.offline ||
+          offlineStatus.pendingCount > 0 ||
+          offlineStatus.conflictCount > 0) && (
+          <div
+            role="status"
+            className={`mb-4 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg border text-xs font-medium ${
+              offlineStatus.conflictCount > 0
+                ? "bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]"
+                : "bg-[#fffbeb] border-[#fde68a] text-[#92400e]"
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <CloudOff className="w-4 h-4 shrink-0" />
+              <span>
+                {offlineStatus.offline ? "Offline mode — showing saved local data." : "Pending sync."}{" "}
+                {offlineStatus.pendingCount > 0 &&
+                  `${offlineStatus.pendingCount} ${
+                    offlineStatus.pendingCount === 1 ? "change" : "changes"
+                  } waiting to sync.`}
+                {offlineStatus.conflictCount > 0 &&
+                  ` ${offlineStatus.conflictCount} sync issue(s) need attention.`}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleManualSync()}
+              disabled={syncingNow}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-current/20 hover:bg-black/5 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3 h-3 ${syncingNow ? "animate-spin" : ""}`} />
+              <span>{syncingNow ? "Syncing…" : "Retry sync"}</span>
+            </button>
+          </div>
+        )}
         {children}
       </main>
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        title="Unsynced local changes"
+        description="You have offline changes that haven't synced to the server yet. Signing out will clear your local cache and those unsynced changes."
+        confirmLabel="Sign out anyway"
+        cancelLabel="Stay signed in"
+        destructive
+        onConfirm={() => void performLogout()}
+        onCancel={() => setLogoutConfirmOpen(false)}
+      />
     </div>
   );
 }

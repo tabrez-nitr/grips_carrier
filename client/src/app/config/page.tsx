@@ -21,7 +21,9 @@ import {
   isFolderPickerSupported,
   loadBackupFolderHandle,
   loadBackupIntervalMinutes,
+  markAutoBackupRan,
   pickBackupFolder,
+  queryFolderPermission,
   saveBackupIntervalMinutes,
   writeFileToFolder,
 } from "@/lib/backup-folder";
@@ -43,6 +45,7 @@ export default function ConfigPage() {
   const [storageError, setStorageError] = useState<string | null>(null);
   const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
   const [folderHandle, setFolderHandle] = useState<FileSystemDirectoryHandle | null>(null);
+  const [folderPermission, setFolderPermission] = useState<PermissionState | null>(null);
   const [folderSupported, setFolderSupported] = useState(false);
   const [backupInterval, setBackupInterval] = useState<BackupIntervalMinutes>(0);
   const [runningBackup, setRunningBackup] = useState(false);
@@ -76,9 +79,22 @@ export default function ConfigPage() {
   useEffect(() => {
     setFolderSupported(isFolderPickerSupported());
     setBackupInterval(loadBackupIntervalMinutes());
-    void loadBackupFolderHandle().then((h) => {
-      if (h) setFolderHandle(h);
+    void loadBackupFolderHandle().then(async (h) => {
+      if (h) {
+        setFolderHandle(h);
+        try {
+          setFolderPermission(await queryFolderPermission(h));
+        } catch {
+          setFolderPermission(null);
+        }
+      }
     });
+
+    function onBackupCompleted() {
+      void refreshBackupStatus();
+    }
+    window.addEventListener("tr-backup-completed", onBackupCompleted);
+    return () => window.removeEventListener("tr-backup-completed", onBackupCompleted);
   }, []);
 
   function handleReady() {
@@ -94,6 +110,7 @@ export default function ConfigPage() {
     setBackupMsg(null);
     try {
       const granted = await ensureWritePermission(folderHandle, interactive);
+      setFolderPermission(granted ? "granted" : "prompt");
       if (!granted) {
         if (interactive) {
           setBackupError("Folder write permission was denied. Please grant access again.");
@@ -153,6 +170,7 @@ export default function ConfigPage() {
       setBackupMsg(
         `Saved ${count} ${count === 1 ? "entry" : "entries"} (${writtenBytes} bytes) to "${folderHandle.name}/${fileName}".`
       );
+      markAutoBackupRan();
       await refreshBackupStatus();
     } catch (err) {
       setBackupError(
@@ -169,6 +187,7 @@ export default function ConfigPage() {
     try {
       const handle = await pickBackupFolder();
       setFolderHandle(handle);
+      setFolderPermission("granted");
       window.dispatchEvent(new Event("tr-backup-settings-changed"));
       setBackupMsg(`Backup folder connected: "${handle.name}".`);
     } catch (err) {
@@ -179,9 +198,28 @@ export default function ConfigPage() {
     }
   }
 
+  async function handleGrantPermission() {
+    if (!folderHandle) return;
+    setBackupError(null);
+    setBackupMsg(null);
+    try {
+      const granted = await ensureWritePermission(folderHandle, true);
+      setFolderPermission(granted ? "granted" : "denied");
+      if (granted) {
+        window.dispatchEvent(new Event("tr-backup-settings-changed"));
+        setBackupMsg(`Write permission restored for "${folderHandle.name}". Auto-backup is active.`);
+      } else {
+        setBackupError("Folder write permission was denied.");
+      }
+    } catch (err) {
+      setBackupError(err instanceof Error ? err.message : "Could not request folder permission.");
+    }
+  }
+
   async function handleDisconnectFolder() {
     await clearBackupFolderHandle();
     setFolderHandle(null);
+    setFolderPermission(null);
     window.dispatchEvent(new Event("tr-backup-settings-changed"));
     setBackupMsg(null);
     setBackupError(null);
@@ -346,6 +384,25 @@ export default function ConfigPage() {
                   >
                     <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{backupMsg}</span>
+                  </div>
+                )}
+
+                {folderHandle && folderPermission !== null && folderPermission !== "granted" && (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-md border border-[#fde68a] bg-[#fffbeb] text-xs text-[#92400e]"
+                  >
+                    <span>
+                      Browser reset write access for <strong>{folderHandle.name}</strong>. Grant
+                      access so automatic backups can resume.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleGrantPermission()}
+                      className="btn-secondary px-2.5 py-1 text-xs font-semibold"
+                    >
+                      Grant access
+                    </button>
                   </div>
                 )}
 

@@ -30,6 +30,7 @@ class LoginRequest(BaseModel):
 
 class EntryPayload(BaseModel):
     serial_no: str | int | None = None
+    client_mutation_id: str | None = None
     entry_date: str
     vehicle_no: str
     lr_no: str | None = None
@@ -169,8 +170,13 @@ def validate_entry_payload(payload: EntryPayload) -> dict[str, Any]:
             detail={"message": "Please correct the highlighted fields.", "fields": errors},
         )
 
+    client_mutation_id = _clean_optional_text(payload.client_mutation_id)
+    if client_mutation_id and len(client_mutation_id) > 128:
+        client_mutation_id = client_mutation_id[:128]
+
     return {
         "serial_no": serial_no,
+        "client_mutation_id": client_mutation_id,
         "entry_date": entry_date,
         "vehicle_no": vehicle_no,
         "lr_no": lr_no,

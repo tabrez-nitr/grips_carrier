@@ -1,3 +1,19 @@
+import {
+  cacheSettingsLocal,
+  deleteCachedEntry,
+  enqueueOfflineCreate,
+  enqueueOfflineDelete,
+  enqueueOfflineUpdate,
+  exportLocalEntries,
+  getCachedEntryById,
+  getCachedSettingsLocal,
+  isOfflineStoreSupported,
+  lookupLocalVehicles,
+  queryLocalEntries,
+  upsertCachedEntries,
+  upsertCachedEntry,
+} from "./offline-store";
+import { setOfflineFlag } from "./offline-sync";
 import type {
   AppSettings,
   AuthMeResponse,
@@ -22,9 +38,17 @@ export class ApiError extends Error {
   }
 }
 
+function isOutageError(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    return err.status >= 500;
+  }
+  return true; // Network failure / TypeError: Failed to fetch
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     credentials: "include",
+    cache: "no-store",
     headers: {
       "Content-Type": "application/json",
       ...(init?.headers ?? {}),
@@ -43,7 +67,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!res.ok) {
-    const obj = data as { detail?: string | { message?: string; fields?: Record<string, string> } } | null;
+    const obj = data as {
+      detail?: string | { message?: string; fields?: Record<string, string> };
+    } | null;
     if (obj && typeof obj.detail === "object" && obj.detail !== null) {
       throw new ApiError(
         obj.detail.message ?? "Request failed.",
@@ -58,6 +84,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(msg, res.status);
   }
 
+  setOfflineFlag(false);
   return data as T;
 }
 
@@ -92,39 +119,166 @@ export const api = {
       method: "POST",
     }),
 
-  listEntries: (filters: EntryFilters) =>
-    request<EntriesListResponse>(`/api/entries${buildFilterParams(filters, true)}`),
+  listEntries: async (filters: EntryFilters): Promise<EntriesListResponse> => {
+    try {
+      const res = await request<EntriesListResponse>(
+        `/api/entries${buildFilterParams(filters, true)}`
+      );
+      if (isOfflineStoreSupported() && res.items.length > 0) {
+        void upsertCachedEntries(res.items);
+      }
+      return res;
+    } catch (err) {
+      if (isOfflineStoreSupported() && isOutageError(err)) {
+        setOfflineFlag(true);
+        return queryLocalEntries(filters);
+      }
+      throw err;
+    }
+  },
 
-  exportEntries: (filters: Partial<EntryFilters>) =>
-    request<EntriesExportResponse>(`/api/entries/export${buildFilterParams(filters, false)}`),
+  exportEntries: async (
+    filters: Partial<EntryFilters>
+  ): Promise<EntriesExportResponse> => {
+    try {
+      const res = await request<EntriesExportResponse>(
+        `/api/entries/export${buildFilterParams(filters, false)}`
+      );
+      if (isOfflineStoreSupported() && res.items.length > 0) {
+        void upsertCachedEntries(res.items);
+      }
+      return res;
+    } catch (err) {
+      if (isOfflineStoreSupported() && isOutageError(err)) {
+        setOfflineFlag(true);
+        return exportLocalEntries(filters);
+      }
+      throw err;
+    }
+  },
 
-  getEntry: (id: number) => request<VehicleEntry>(`/api/entries/${id}`),
+  getEntry: async (id: number): Promise<VehicleEntry> => {
+    if (id < 0 && isOfflineStoreSupported()) {
+      const local = await getCachedEntryById(id);
+      if (local) return local;
+      throw new ApiError("Offline entry not found.", 404);
+    }
+    try {
+      const entry = await request<VehicleEntry>(`/api/entries/${id}`);
+      if (isOfflineStoreSupported()) {
+        void upsertCachedEntry(entry);
+      }
+      return entry;
+    } catch (err) {
+      if (isOfflineStoreSupported() && isOutageError(err)) {
+        setOfflineFlag(true);
+        const local = await getCachedEntryById(id);
+        if (local) return local;
+      }
+      throw err;
+    }
+  },
 
-  createEntry: (data: EntryFormData) =>
-    request<VehicleEntry>("/api/entries", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
+  createEntry: async (data: EntryFormData): Promise<VehicleEntry> => {
+    try {
+      const created = await request<VehicleEntry>("/api/entries", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+      if (isOfflineStoreSupported()) {
+        void upsertCachedEntry(created);
+      }
+      return created;
+    } catch (err) {
+      if (isOfflineStoreSupported() && isOutageError(err)) {
+        setOfflineFlag(true);
+        return enqueueOfflineCreate(data);
+      }
+      throw err;
+    }
+  },
 
-  updateEntry: (id: number, data: EntryFormData) =>
-    request<VehicleEntry>(`/api/entries/${id}`, {
-      method: "PUT",
-      body: JSON.stringify(data),
-    }),
+  updateEntry: async (id: number, data: EntryFormData): Promise<VehicleEntry> => {
+    if (id < 0 && isOfflineStoreSupported()) {
+      return enqueueOfflineUpdate(id, data);
+    }
+    try {
+      const updated = await request<VehicleEntry>(`/api/entries/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(data),
+      });
+      if (isOfflineStoreSupported()) {
+        void upsertCachedEntry(updated);
+      }
+      return updated;
+    } catch (err) {
+      if (isOfflineStoreSupported() && isOutageError(err)) {
+        setOfflineFlag(true);
+        return enqueueOfflineUpdate(id, data);
+      }
+      throw err;
+    }
+  },
 
-  deleteEntry: (id: number) =>
-    request<{ deleted: boolean; id: number; serial_no: number }>(`/api/entries/${id}`, {
-      method: "DELETE",
-    }),
+  deleteEntry: async (
+    id: number
+  ): Promise<{ deleted: boolean; id: number; serial_no: number }> => {
+    if (id < 0 && isOfflineStoreSupported()) {
+      await enqueueOfflineDelete(id);
+      return { deleted: true, id, serial_no: Math.abs(id) };
+    }
+    try {
+      const res = await request<{ deleted: boolean; id: number; serial_no: number }>(
+        `/api/entries/${id}`,
+        { method: "DELETE" }
+      );
+      if (isOfflineStoreSupported()) {
+        void deleteCachedEntry(id);
+      }
+      return res;
+    } catch (err) {
+      if (isOfflineStoreSupported() && isOutageError(err)) {
+        setOfflineFlag(true);
+        await enqueueOfflineDelete(id);
+        return { deleted: true, id, serial_no: 0 };
+      }
+      throw err;
+    }
+  },
 
-  lookupVehicles: (q: string) =>
-    request<{ vehicles: string[] }>(
-      `/api/lookups/vehicles?q=${encodeURIComponent(q.trim())}`
-    ),
+  lookupVehicles: async (q: string): Promise<{ vehicles: string[] }> => {
+    try {
+      return await request<{ vehicles: string[] }>(
+        `/api/lookups/vehicles?q=${encodeURIComponent(q.trim())}`
+      );
+    } catch (err) {
+      if (isOfflineStoreSupported() && isOutageError(err)) {
+        return { vehicles: await lookupLocalVehicles(q) };
+      }
+      throw err;
+    }
+  },
 
   lookupParties: () => request<{ parties: string[] }>("/api/lookups/parties"),
 
-  getSettings: () => request<AppSettings>("/api/settings"),
+  getSettings: async (): Promise<AppSettings> => {
+    try {
+      const s = await request<AppSettings>("/api/settings");
+      if (isOfflineStoreSupported()) {
+        void cacheSettingsLocal(s);
+      }
+      return s;
+    } catch (err) {
+      if (isOfflineStoreSupported() && isOutageError(err)) {
+        const cached = await getCachedSettingsLocal();
+        if (cached) {
+          setOfflineFlag(true);
+          return cached;
+        }
+      }
+      throw err;
+    }
+  },
 
   getStorageUsage: () => request<StorageUsage>("/api/settings/storage"),
 

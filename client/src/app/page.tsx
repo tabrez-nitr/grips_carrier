@@ -154,6 +154,16 @@ function RegisterContent() {
     fetchParties();
   }, [settings, fetchParties]);
 
+  // Refresh Register automatically when offline changes finish syncing to the server
+  useEffect(() => {
+    if (!settings || !filtersLoaded) return;
+    function onSynced() {
+      void fetchList(filters);
+    }
+    window.addEventListener("tr-offline-synced", onSynced);
+    return () => window.removeEventListener("tr-offline-synced", onSynced);
+  }, [settings, filters, filtersLoaded, fetchList]);
+
   function handleFilterChange(patch: Partial<EntryFilters>) {
     setFilters((prev) => ({ ...prev, ...patch }));
   }

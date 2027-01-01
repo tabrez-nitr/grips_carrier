@@ -215,6 +215,83 @@ async def export_entries(
     }
 
 
+@router.get("/sync")
+async def sync_entries(
+    request: Request,
+    since: str | None = Query(default=None),
+    _: str = Depends(require_auth),
+) -> dict[str, Any]:
+    """Return full entry mirror (when `since` is blank) or delta + deleted IDs."""
+    env = request.scope.get("env")
+    shards = await get_registered_shards(env)
+    primary_db = get_db(request)
+    since_clean = (since or "").strip()
+
+    rows: list[dict[str, Any]] = []
+    for shard in shards:
+        if since_clean:
+            shard_rows = await fetch_all(
+                shard["db"],
+                """
+                SELECT * FROM vehicle_entries
+                WHERE updated_at > ?
+                ORDER BY updated_at ASC, id ASC
+                """,
+                (since_clean,),
+            )
+        else:
+            shard_rows = await fetch_all(
+                shard["db"],
+                """
+                SELECT * FROM vehicle_entries
+                ORDER BY entry_date DESC, serial_no DESC, id DESC
+                """,
+            )
+        rows.extend(shard_rows)
+
+    deleted_ids: list[int] = []
+    if since_clean:
+        try:
+            del_rows = await fetch_all(
+                primary_db,
+                """
+                SELECT entry_id FROM deleted_entries
+                WHERE deleted_at > ?
+                ORDER BY deleted_at ASC
+                """,
+                (since_clean,),
+            )
+            deleted_ids = [int(r["entry_id"]) for r in del_rows if r.get("entry_id") is not None]
+        except Exception:
+            deleted_ids = []
+
+    cursor = (
+        max(str(r["updated_at"]) for r in rows if r.get("updated_at"))
+        if rows
+        else since_clean
+    )
+    if since_clean and deleted_ids:
+        try:
+            max_del_row = await fetch_one(
+                primary_db,
+                "SELECT MAX(deleted_at) AS max_del FROM deleted_entries WHERE deleted_at > ?",
+                (since_clean,),
+            )
+            max_del = str(max_del_row["max_del"]) if max_del_row and max_del_row.get("max_del") else ""
+            if max_del > cursor:
+                cursor = max_del
+        except Exception:
+            pass
+
+    return {
+        "mode": "delta" if since_clean else "full",
+        "items": [serialize_entry(r) for r in rows],
+        "deleted_ids": deleted_ids,
+        "cursor": cursor or since_clean or utc_now_iso(),
+        "total": len(rows),
+    }
+
+
 @router.get("/{entry_id}")
 async def get_entry(
     entry_id: int,
@@ -244,6 +321,18 @@ async def create_entry(
     target_shard_id = str(write_shard["shard_id"])
     data = validate_entry_payload(payload)
     now_iso = utc_now_iso()
+    client_mutation_id = data["client_mutation_id"]
+
+    # Idempotency: if an offline retry already succeeded earlier, return that saved row
+    if client_mutation_id:
+        for shard in await get_registered_shards(request.scope.get("env")):
+            existing_mut = await fetch_one(
+                shard["db"],
+                "SELECT * FROM vehicle_entries WHERE client_mutation_id = ?",
+                (client_mutation_id,),
+            )
+            if existing_mut:
+                return serialize_entry(existing_mut)
 
     # Use custom serial_no if provided, otherwise auto-allocate from primary DB
     if data["serial_no"] is not None:
@@ -280,8 +369,8 @@ async def create_entry(
             serial_no, shard_id, entry_date, vehicle_no, lr_no, party_name,
             rate_paise, cash_paise, diesel_paise, tc_paise, tds_paise,
             extra_paise, account_paise, account_marker, total_advance_paise,
-            payment_date, remarks, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            payment_date, remarks, client_mutation_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         RETURNING *
         """,
         (
@@ -302,6 +391,7 @@ async def create_entry(
             data["total_advance_paise"],
             data["payment_date"],
             data["remarks"],
+            client_mutation_id,
             now_iso,
             now_iso,
         ),
@@ -423,4 +513,16 @@ async def delete_entry(
         raise HTTPException(status_code=404, detail="Entry not found.")
 
     await execute(db, "DELETE FROM vehicle_entries WHERE id = ?", (entry_id,))
+    try:
+        await execute(
+            db,
+            """
+            INSERT INTO deleted_entries (entry_id, shard_id, deleted_at)
+            VALUES (?, 'DB', ?)
+            ON CONFLICT(entry_id, shard_id) DO UPDATE SET deleted_at = excluded.deleted_at
+            """,
+            (entry_id, utc_now_iso()),
+        )
+    except Exception:
+        pass
     return {"deleted": True, "id": entry_id, "serial_no": int(row["serial_no"])}

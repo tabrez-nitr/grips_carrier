@@ -1,13 +1,11 @@
 import {
   cacheSettingsLocal,
   deleteCachedEntry,
-  enqueueOfflineCreate,
-  enqueueOfflineDelete,
-  enqueueOfflineUpdate,
   exportLocalEntries,
   getCachedEntryById,
   getCachedSettingsLocal,
   isOfflineStoreSupported,
+  lookupLocalParties,
   lookupLocalVehicles,
   queryLocalEntries,
   upsertCachedEntries,
@@ -43,6 +41,14 @@ function isOutageError(err: unknown): boolean {
     return err.status >= 500;
   }
   return true; // Network failure / TypeError: Failed to fetch
+}
+
+function toReadOnlyOfflineError(action: string, err: unknown): ApiError {
+  const status = err instanceof ApiError ? err.status : 503;
+  return new ApiError(
+    `Server is unavailable or you are offline. Local storage is read-only, so ${action} cannot be completed right now.`,
+    status
+  );
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -119,6 +125,8 @@ export const api = {
       method: "POST",
     }),
 
+  // --- Reads: primary node first, read-only secondary node fallback on outage ---
+
   listEntries: async (filters: EntryFilters): Promise<EntriesListResponse> => {
     try {
       const res = await request<EntriesListResponse>(
@@ -158,11 +166,6 @@ export const api = {
   },
 
   getEntry: async (id: number): Promise<VehicleEntry> => {
-    if (id < 0 && isOfflineStoreSupported()) {
-      const local = await getCachedEntryById(id);
-      if (local) return local;
-      throw new ApiError("Offline entry not found.", 404);
-    }
     try {
       const entry = await request<VehicleEntry>(`/api/entries/${id}`);
       if (isOfflineStoreSupported()) {
@@ -179,73 +182,6 @@ export const api = {
     }
   },
 
-  createEntry: async (data: EntryFormData): Promise<VehicleEntry> => {
-    try {
-      const created = await request<VehicleEntry>("/api/entries", {
-        method: "POST",
-        body: JSON.stringify(data),
-      });
-      if (isOfflineStoreSupported()) {
-        void upsertCachedEntry(created);
-      }
-      return created;
-    } catch (err) {
-      if (isOfflineStoreSupported() && isOutageError(err)) {
-        setOfflineFlag(true);
-        return enqueueOfflineCreate(data);
-      }
-      throw err;
-    }
-  },
-
-  updateEntry: async (id: number, data: EntryFormData): Promise<VehicleEntry> => {
-    if (id < 0 && isOfflineStoreSupported()) {
-      return enqueueOfflineUpdate(id, data);
-    }
-    try {
-      const updated = await request<VehicleEntry>(`/api/entries/${id}`, {
-        method: "PUT",
-        body: JSON.stringify(data),
-      });
-      if (isOfflineStoreSupported()) {
-        void upsertCachedEntry(updated);
-      }
-      return updated;
-    } catch (err) {
-      if (isOfflineStoreSupported() && isOutageError(err)) {
-        setOfflineFlag(true);
-        return enqueueOfflineUpdate(id, data);
-      }
-      throw err;
-    }
-  },
-
-  deleteEntry: async (
-    id: number
-  ): Promise<{ deleted: boolean; id: number; serial_no: number }> => {
-    if (id < 0 && isOfflineStoreSupported()) {
-      await enqueueOfflineDelete(id);
-      return { deleted: true, id, serial_no: Math.abs(id) };
-    }
-    try {
-      const res = await request<{ deleted: boolean; id: number; serial_no: number }>(
-        `/api/entries/${id}`,
-        { method: "DELETE" }
-      );
-      if (isOfflineStoreSupported()) {
-        void deleteCachedEntry(id);
-      }
-      return res;
-    } catch (err) {
-      if (isOfflineStoreSupported() && isOutageError(err)) {
-        setOfflineFlag(true);
-        await enqueueOfflineDelete(id);
-        return { deleted: true, id, serial_no: 0 };
-      }
-      throw err;
-    }
-  },
-
   lookupVehicles: async (q: string): Promise<{ vehicles: string[] }> => {
     try {
       return await request<{ vehicles: string[] }>(
@@ -253,13 +189,24 @@ export const api = {
       );
     } catch (err) {
       if (isOfflineStoreSupported() && isOutageError(err)) {
+        setOfflineFlag(true);
         return { vehicles: await lookupLocalVehicles(q) };
       }
       throw err;
     }
   },
 
-  lookupParties: () => request<{ parties: string[] }>("/api/lookups/parties"),
+  lookupParties: async (): Promise<{ parties: string[] }> => {
+    try {
+      return await request<{ parties: string[] }>("/api/lookups/parties");
+    } catch (err) {
+      if (isOfflineStoreSupported() && isOutageError(err)) {
+        setOfflineFlag(true);
+        return { parties: await lookupLocalParties() };
+      }
+      throw err;
+    }
+  },
 
   getSettings: async (): Promise<AppSettings> => {
     try {
@@ -284,9 +231,86 @@ export const api = {
 
   getBackupStatus: () => request<BackupStatus>("/api/backup/status"),
 
-  updateSettings: (payload: { party_label?: string; next_serial?: number }) =>
-    request<AppSettings>("/api/settings", {
-      method: "PUT",
-      body: JSON.stringify(payload),
-    }),
+  // --- Writes: primary node ONLY (never written locally when offline) ---
+
+  createEntry: async (data: EntryFormData): Promise<VehicleEntry> => {
+    try {
+      const created = await request<VehicleEntry>("/api/entries", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+      if (isOfflineStoreSupported()) {
+        void upsertCachedEntry(created);
+      }
+      return created;
+    } catch (err) {
+      if (isOutageError(err)) {
+        setOfflineFlag(true);
+        throw toReadOnlyOfflineError("saving new entries", err);
+      }
+      throw err;
+    }
+  },
+
+  updateEntry: async (id: number, data: EntryFormData): Promise<VehicleEntry> => {
+    try {
+      const updated = await request<VehicleEntry>(`/api/entries/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(data),
+      });
+      if (isOfflineStoreSupported()) {
+        void upsertCachedEntry(updated);
+      }
+      return updated;
+    } catch (err) {
+      if (isOutageError(err)) {
+        setOfflineFlag(true);
+        throw toReadOnlyOfflineError("updating entries", err);
+      }
+      throw err;
+    }
+  },
+
+  deleteEntry: async (
+    id: number
+  ): Promise<{ deleted: boolean; id: number; serial_no: number }> => {
+    try {
+      const res = await request<{ deleted: boolean; id: number; serial_no: number }>(
+        `/api/entries/${id}`,
+        { method: "DELETE" }
+      );
+      if (isOfflineStoreSupported()) {
+        void deleteCachedEntry(id);
+      }
+      return res;
+    } catch (err) {
+      if (isOutageError(err)) {
+        setOfflineFlag(true);
+        throw toReadOnlyOfflineError("deleting entries", err);
+      }
+      throw err;
+    }
+  },
+
+  updateSettings: async (payload: {
+    party_label?: string;
+    next_serial?: number;
+  }): Promise<AppSettings> => {
+    try {
+      const updated = await request<AppSettings>("/api/settings", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      });
+      if (isOfflineStoreSupported()) {
+        void cacheSettingsLocal(updated);
+      }
+      return updated;
+    } catch (err) {
+      if (isOutageError(err)) {
+        setOfflineFlag(true);
+        throw toReadOnlyOfflineError("saving settings", err);
+      }
+      throw err;
+    }
+  },
 };

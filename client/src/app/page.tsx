@@ -154,14 +154,14 @@ function RegisterContent() {
     fetchParties();
   }, [settings, fetchParties]);
 
-  // Refresh Register automatically when offline changes finish syncing to the server
+  // Refresh Register automatically after reconnecting to the primary node
   useEffect(() => {
     if (!settings || !filtersLoaded) return;
-    function onSynced() {
+    function onMirrorSynced() {
       void fetchList(filters);
     }
-    window.addEventListener("tr-offline-synced", onSynced);
-    return () => window.removeEventListener("tr-offline-synced", onSynced);
+    window.addEventListener("tr-mirror-synced", onMirrorSynced);
+    return () => window.removeEventListener("tr-mirror-synced", onMirrorSynced);
   }, [settings, filters, filtersLoaded, fetchList]);
 
   function handleFilterChange(patch: Partial<EntryFilters>) {

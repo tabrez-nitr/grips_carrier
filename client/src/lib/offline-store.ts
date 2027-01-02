@@ -1,12 +1,15 @@
 /**
- * Full offline IndexedDB mirror & outbox queue for Grips Carrier.
+ * Read-only secondary node (IndexedDB mirror) for Grips Carrier.
+ *
+ * The Cloudflare Worker / D1 backend is the primary node and handles ALL writes
+ * as well as live reads. This local store only caches data pulled from the
+ * primary node so the app remains readable (viewing, searching, filtering,
+ * sorting, lookups, and Excel/PDF exports) when offline or when the server is
+ * unavailable. It NEVER queues or applies local mutations when offline.
  *
  * Stores:
- *   - entries_cache: complete local mirror of all vehicle entries (supports
- *     offline viewing, search, date filtering, sorting, pagination & exports).
- *   - sync_outbox: FIFO queue of pending create/update/delete mutations with
- *     client_mutation_id for duplicate-free idempotent replay.
- *   - meta: sync cursor, cached settings, and temporary negative ID sequence.
+ *   - entries_cache: read-only local mirror of vehicle entries from the primary node.
+ *   - meta: sync cursor, cached settings, and cached user info.
  */
 
 import type {
@@ -14,26 +17,14 @@ import type {
   EntriesExportResponse,
   EntriesListResponse,
   EntryFilters,
-  EntryFormData,
   VehicleEntry,
 } from "./types";
 
 const IDB_NAME = "grips_carrier_offline_db";
-const IDB_VERSION = 1;
+const IDB_VERSION = 2;
 const STORE_ENTRIES = "entries_cache";
-const STORE_OUTBOX = "sync_outbox";
+const STORE_OUTBOX = "sync_outbox"; // legacy v1 store, removed on upgrade
 const STORE_META = "meta";
-
-export interface OutboxItem {
-  id?: number;
-  client_mutation_id: string;
-  type: "create" | "update" | "delete";
-  entry_id: number;
-  payload?: EntryFormData & { client_mutation_id?: string };
-  status: "pending" | "conflict";
-  error?: string;
-  created_at: string;
-}
 
 export function isOfflineStoreSupported(): boolean {
   return typeof window !== "undefined" && typeof indexedDB !== "undefined";
@@ -42,16 +33,22 @@ export function isOfflineStoreSupported(): boolean {
 function openOfflineDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(IDB_NAME, IDB_VERSION);
-    req.onupgradeneeded = () => {
+    req.onupgradeneeded = (event) => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE_ENTRIES)) {
         db.createObjectStore(STORE_ENTRIES, { keyPath: "id" });
       }
-      if (!db.objectStoreNames.contains(STORE_OUTBOX)) {
-        db.createObjectStore(STORE_OUTBOX, { keyPath: "id", autoIncrement: true });
-      }
       if (!db.objectStoreNames.contains(STORE_META)) {
         db.createObjectStore(STORE_META);
+      }
+      // Drop legacy offline write queue from v1 — local storage is strictly read-only.
+      if (db.objectStoreNames.contains(STORE_OUTBOX)) {
+        db.deleteObjectStore(STORE_OUTBOX);
+      }
+      if (event.oldVersion > 0 && event.oldVersion < 2 && req.transaction) {
+        const metaStore = req.transaction.objectStore(STORE_META);
+        metaStore.delete("temp_id_counter");
+        metaStore.delete("last_synced_at");
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -72,22 +69,6 @@ function reqPromise<T>(req: IDBRequest<T>): Promise<T> {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
-}
-
-function parseRupeesToPaiseClient(raw: string): number | null {
-  const cleaned = raw.replace(/₹/g, "").replace(/,/g, "").replace(/^INR/i, "").trim();
-  if (cleaned === "") return null;
-  if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned)) return null;
-  const [rupeesStr, fracStr = ""] = cleaned.split(".");
-  return Number(rupeesStr) * 100 + Number(fracStr.padEnd(2, "0"));
-}
-
-function formatPaisePlainClient(paise: number | null): string | null {
-  if (paise === null) return null;
-  const abs = Math.abs(Math.trunc(paise));
-  const rupees = Math.floor(abs / 100);
-  const rem = abs % 100;
-  return rem === 0 ? String(rupees) : `${rupees}.${String(rem).padStart(2, "0")}`;
 }
 
 export async function getMeta<T>(key: string): Promise<T | null> {
@@ -134,16 +115,9 @@ export async function replaceAllCachedEntries(entries: VehicleEntry[]): Promise<
   const tx = db.transaction(STORE_ENTRIES, "readwrite");
   const store = tx.objectStore(STORE_ENTRIES);
 
-  // Preserve any unsynced offline-created entries (negative IDs)
-  const existing = (await reqPromise(store.getAll())) as VehicleEntry[];
-  const tempEntries = existing.filter((e) => e.id < 0);
-
   store.clear();
   for (const entry of entries) {
     store.put(entry);
-  }
-  for (const temp of tempEntries) {
-    store.put(temp);
   }
   await txDone(tx);
   db.close();
@@ -179,7 +153,9 @@ export async function getCachedEntryById(id: number): Promise<VehicleEntry | nul
   if (!isOfflineStoreSupported()) return null;
   const db = await openOfflineDb();
   const tx = db.transaction(STORE_ENTRIES, "readonly");
-  const val = (await reqPromise(tx.objectStore(STORE_ENTRIES).get(id))) as VehicleEntry | undefined;
+  const val = (await reqPromise(tx.objectStore(STORE_ENTRIES).get(id))) as
+    | VehicleEntry
+    | undefined;
   db.close();
   return val ?? null;
 }
@@ -193,238 +169,11 @@ export async function getAllCachedEntries(): Promise<VehicleEntry[]> {
   return all ?? [];
 }
 
-function buildLocalEntry(id: number, form: EntryFormData, existing?: VehicleEntry): VehicleEntry {
-  const nowIso = new Date().toISOString();
-  const rate_paise = parseRupeesToPaiseClient(form.rate);
-  const cash_paise = parseRupeesToPaiseClient(form.cash);
-  const diesel_paise = parseRupeesToPaiseClient(form.diesel);
-  const tc_paise = parseRupeesToPaiseClient(form.tc);
-  const tds_paise = parseRupeesToPaiseClient(form.tds);
-  const extra_paise = parseRupeesToPaiseClient(form.extra);
-  const account_paise = parseRupeesToPaiseClient(form.account);
-  const total_advance_paise = parseRupeesToPaiseClient(form.total_advance);
-
-  const parsedSno = Number(form.serial_no.trim());
-  const serial_no =
-    Number.isInteger(parsedSno) && parsedSno >= 1
-      ? parsedSno
-      : existing?.serial_no ?? Math.abs(id);
-
-  return {
-    id,
-    serial_no,
-    entry_date: form.entry_date,
-    vehicle_no: form.vehicle_no.trim(),
-    lr_no: form.lr_no.trim() || null,
-    party_name: form.party_name.trim() || null,
-    rate_paise,
-    rate: formatPaisePlainClient(rate_paise),
-    cash_paise,
-    cash: formatPaisePlainClient(cash_paise),
-    diesel_paise,
-    diesel: formatPaisePlainClient(diesel_paise),
-    tc_paise,
-    tc: formatPaisePlainClient(tc_paise),
-    tds_paise,
-    tds: formatPaisePlainClient(tds_paise),
-    extra_paise,
-    extra: formatPaisePlainClient(extra_paise),
-    account_paise,
-    account: formatPaisePlainClient(account_paise),
-    account_marker: form.account_marker ? form.account_marker : null,
-    total_advance_paise,
-    total_advance: formatPaisePlainClient(total_advance_paise),
-    payment_date: form.payment_date || null,
-    remarks: form.remarks.trim() || null,
-    created_at: existing?.created_at ?? nowIso,
-    updated_at: nowIso,
-  };
-}
-
-function generateMutationId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `mut_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
-async function nextTempEntryId(): Promise<number> {
-  const prev = (await getMeta<number>("temp_id_counter")) ?? 0;
-  const next = prev - 1;
-  await setMeta("temp_id_counter", next);
-  return next;
-}
-
-export async function enqueueOfflineCreate(form: EntryFormData): Promise<VehicleEntry> {
-  const tempId = await nextTempEntryId();
-  const mutationId = generateMutationId();
-
-  // Compute next local S.No if user left it blank
-  let effectiveForm = form;
-  if (!form.serial_no.trim()) {
-    const all = await getAllCachedEntries();
-    const maxSno = all.reduce((max, e) => Math.max(max, e.serial_no || 0), 0);
-    const cachedSettings = await getCachedSettingsLocal();
-    const nextSno = Math.max(maxSno + 1, cachedSettings?.next_serial ?? 1);
-    effectiveForm = { ...form, serial_no: String(nextSno) };
-  }
-
-  const localEntry = buildLocalEntry(tempId, effectiveForm);
-  await upsertCachedEntry(localEntry);
-
-  const db = await openOfflineDb();
-  const tx = db.transaction(STORE_OUTBOX, "readwrite");
-  const item: OutboxItem = {
-    client_mutation_id: mutationId,
-    type: "create",
-    entry_id: tempId,
-    payload: { ...effectiveForm, client_mutation_id: mutationId },
-    status: "pending",
-    created_at: new Date().toISOString(),
-  };
-  tx.objectStore(STORE_OUTBOX).add(item);
-  await txDone(tx);
-  db.close();
-
-  window.dispatchEvent(new Event("tr-offline-status-changed"));
-  return localEntry;
-}
-
-export async function enqueueOfflineUpdate(
-  id: number,
-  form: EntryFormData
-): Promise<VehicleEntry> {
-  const existing = (await getCachedEntryById(id)) ?? undefined;
-  const localEntry = buildLocalEntry(id, form, existing);
-  await upsertCachedEntry(localEntry);
-
-  const db = await openOfflineDb();
-  const tx = db.transaction(STORE_OUTBOX, "readwrite");
-  const store = tx.objectStore(STORE_OUTBOX);
-
-  // If updating an unsynced offline create, fold directly into that create item
-  if (id < 0) {
-    const all = (await reqPromise(store.getAll())) as OutboxItem[];
-    const createItem = all.find((i) => i.type === "create" && i.entry_id === id);
-    if (createItem && createItem.id !== undefined) {
-      createItem.payload = {
-        ...form,
-        client_mutation_id: createItem.client_mutation_id,
-      };
-      createItem.status = "pending";
-      createItem.error = undefined;
-      store.put(createItem);
-      await txDone(tx);
-      db.close();
-      window.dispatchEvent(new Event("tr-offline-status-changed"));
-      return localEntry;
-    }
-  }
-
-  const item: OutboxItem = {
-    client_mutation_id: generateMutationId(),
-    type: "update",
-    entry_id: id,
-    payload: { ...form },
-    status: "pending",
-    created_at: new Date().toISOString(),
-  };
-  store.add(item);
-  await txDone(tx);
-  db.close();
-
-  window.dispatchEvent(new Event("tr-offline-status-changed"));
-  return localEntry;
-}
-
-export async function enqueueOfflineDelete(id: number): Promise<void> {
-  await deleteCachedEntry(id);
-
-  const db = await openOfflineDb();
-  const tx = db.transaction(STORE_OUTBOX, "readwrite");
-  const store = tx.objectStore(STORE_OUTBOX);
-
-  if (id < 0) {
-    // Cancel pending offline create/updates for a row that never reached the server
-    const all = (await reqPromise(store.getAll())) as OutboxItem[];
-    for (const item of all) {
-      if (item.entry_id === id && item.id !== undefined) {
-        store.delete(item.id);
-      }
-    }
-    await txDone(tx);
-    db.close();
-    window.dispatchEvent(new Event("tr-offline-status-changed"));
-    return;
-  }
-
-  const item: OutboxItem = {
-    client_mutation_id: generateMutationId(),
-    type: "delete",
-    entry_id: id,
-    status: "pending",
-    created_at: new Date().toISOString(),
-  };
-  store.add(item);
-  await txDone(tx);
-  db.close();
-
-  window.dispatchEvent(new Event("tr-offline-status-changed"));
-}
-
-export async function listOutboxItems(): Promise<OutboxItem[]> {
-  if (!isOfflineStoreSupported()) return [];
-  try {
-    const db = await openOfflineDb();
-    const tx = db.transaction(STORE_OUTBOX, "readonly");
-    const items = (await reqPromise(tx.objectStore(STORE_OUTBOX).getAll())) as OutboxItem[];
-    db.close();
-    return (items ?? []).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
-  } catch {
-    return [];
-  }
-}
-
-export async function removeOutboxItem(id: number): Promise<void> {
-  if (!isOfflineStoreSupported()) return;
-  const db = await openOfflineDb();
-  const tx = db.transaction(STORE_OUTBOX, "readwrite");
-  tx.objectStore(STORE_OUTBOX).delete(id);
-  await txDone(tx);
-  db.close();
-}
-
-export async function updateOutboxItem(item: OutboxItem): Promise<void> {
-  if (!isOfflineStoreSupported()) return;
-  const db = await openOfflineDb();
-  const tx = db.transaction(STORE_OUTBOX, "readwrite");
-  tx.objectStore(STORE_OUTBOX).put(item);
-  await txDone(tx);
-  db.close();
-}
-
-export async function remapOutboxTempId(tempId: number, realId: number): Promise<void> {
-  if (!isOfflineStoreSupported()) return;
-  const db = await openOfflineDb();
-  const tx = db.transaction(STORE_OUTBOX, "readwrite");
-  const store = tx.objectStore(STORE_OUTBOX);
-  const items = (await reqPromise(store.getAll())) as OutboxItem[];
-  for (const item of items) {
-    if (item.entry_id === tempId && item.id !== undefined) {
-      item.entry_id = realId;
-      store.put(item);
-    }
-  }
-  await txDone(tx);
-  db.close();
-}
-
 export async function clearAllOfflineData(): Promise<void> {
   if (!isOfflineStoreSupported()) return;
   const db = await openOfflineDb();
-  const tx = db.transaction([STORE_ENTRIES, STORE_OUTBOX, STORE_META], "readwrite");
+  const tx = db.transaction([STORE_ENTRIES, STORE_META], "readwrite");
   tx.objectStore(STORE_ENTRIES).clear();
-  tx.objectStore(STORE_OUTBOX).clear();
   tx.objectStore(STORE_META).clear();
   await txDone(tx);
   db.close();
@@ -514,4 +263,14 @@ export async function lookupLocalVehicles(q: string): Promise<string[]> {
     }
   }
   return Array.from(unique).sort().slice(0, 25);
+}
+
+export async function lookupLocalParties(): Promise<string[]> {
+  const all = await getAllCachedEntries();
+  const unique = new Set<string>();
+  for (const e of all) {
+    const party = (e.party_name ?? "").trim();
+    if (party) unique.add(party);
+  }
+  return Array.from(unique).sort().slice(0, 200);
 }

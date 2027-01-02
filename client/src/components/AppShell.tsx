@@ -28,12 +28,10 @@ import {
   setMeta,
 } from "@/lib/offline-store";
 import {
-  flushOutboxToServer,
-  getOfflineSummary,
+  getOfflineFlag,
   setOfflineFlag,
   syncMirrorFromServer,
 } from "@/lib/offline-sync";
-import { ConfirmDialog } from "./ConfirmDialog";
 import type { AppSettings, AuthMeResponse } from "@/lib/types";
 
 interface AppShellProps {
@@ -72,13 +70,8 @@ export function AppShell({ children, onReady }: AppShellProps) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [offlineStatus, setOfflineStatus] = useState<{
-    offline: boolean;
-    pendingCount: number;
-    conflictCount: number;
-  }>({ offline: false, pendingCount: 0, conflictCount: 0 });
+  const [isOffline, setIsOffline] = useState(false);
   const [syncingNow, setSyncingNow] = useState(false);
-  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -184,44 +177,44 @@ export function AppShell({ children, onReady }: AppShellProps) {
     };
   }, [user]);
 
-  // Background full/delta mirror sync & offline outbox auto-replay
+  // One-way background mirror sync from primary node to read-only local cache
   useEffect(() => {
     if (!user) return;
     let disposed = false;
     let retryId: number | null = null;
 
-    async function refreshStatus() {
-      const summary = await getOfflineSummary();
-      if (!disposed) setOfflineStatus(summary);
+    function refreshStatus() {
+      const offline = getOfflineFlag();
+      if (!disposed) setIsOffline(offline);
       if (retryId !== null) {
         window.clearInterval(retryId);
         retryId = null;
       }
-      // Only poll health/retry when offline or queued changes exist
-      if (summary.offline || summary.pendingCount > 0) {
+      // Poll primary node only while in read-only offline mode so recovery is automatic
+      if (offline) {
         retryId = window.setInterval(() => {
-          void flushOutboxToServer().then(() => refreshStatus());
+          void syncMirrorFromServer().then(() => refreshStatus());
         }, 20_000);
       }
     }
 
     async function initialSync() {
-      await flushOutboxToServer();
+      refreshStatus();
       await syncMirrorFromServer();
-      await refreshStatus();
+      refreshStatus();
     }
 
     function onOnline() {
-      void flushOutboxToServer().then(() => refreshStatus());
+      void syncMirrorFromServer().then(() => refreshStatus());
     }
 
     function onStatusChange() {
-      void refreshStatus();
+      refreshStatus();
     }
 
     function onVisibility() {
       if (document.visibilityState === "visible") {
-        void flushOutboxToServer().then(() => refreshStatus());
+        void syncMirrorFromServer().then(() => refreshStatus());
       }
     }
 
@@ -243,15 +236,14 @@ export function AppShell({ children, onReady }: AppShellProps) {
     if (syncingNow) return;
     setSyncingNow(true);
     try {
-      await flushOutboxToServer();
       await syncMirrorFromServer();
-      setOfflineStatus(await getOfflineSummary());
+      setIsOffline(getOfflineFlag());
     } finally {
       setSyncingNow(false);
     }
   }
 
-  async function performLogout() {
+  async function handleLogout() {
     try {
       await api.logout();
     } catch {
@@ -259,20 +251,9 @@ export function AppShell({ children, onReady }: AppShellProps) {
     } finally {
       clearAppAuthCache();
       await clearAllOfflineData();
-      setLogoutConfirmOpen(false);
       setAccountOpen(false);
       router.replace("/login/");
     }
-  }
-
-  async function handleLogout() {
-    const summary = await getOfflineSummary();
-    if (summary.pendingCount > 0 || summary.conflictCount > 0) {
-      setAccountOpen(false);
-      setLogoutConfirmOpen(true);
-      return;
-    }
-    await performLogout();
   }
 
   function isActive(href: string): boolean {
@@ -531,27 +512,16 @@ export function AppShell({ children, onReady }: AppShellProps) {
         key={pathname}
         className="animate-page-in flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 py-6"
       >
-        {(offlineStatus.offline ||
-          offlineStatus.pendingCount > 0 ||
-          offlineStatus.conflictCount > 0) && (
+        {isOffline && (
           <div
             role="status"
-            className={`mb-4 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg border text-xs font-medium ${
-              offlineStatus.conflictCount > 0
-                ? "bg-[#fef2f2] border-[#fecaca] text-[#b91c1c]"
-                : "bg-[#fffbeb] border-[#fde68a] text-[#92400e]"
-            }`}
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg border text-xs font-medium bg-[#fffbeb] border-[#fde68a] text-[#92400e]"
           >
             <span className="inline-flex items-center gap-2">
               <CloudOff className="w-4 h-4 shrink-0" />
               <span>
-                {offlineStatus.offline ? "Offline mode — showing saved local data." : "Pending sync."}{" "}
-                {offlineStatus.pendingCount > 0 &&
-                  `${offlineStatus.pendingCount} ${
-                    offlineStatus.pendingCount === 1 ? "change" : "changes"
-                  } waiting to sync.`}
-                {offlineStatus.conflictCount > 0 &&
-                  ` ${offlineStatus.conflictCount} sync issue(s) need attention.`}
+                Read-only offline mode — server unavailable. Showing cached data; changes
+                cannot be saved until reconnected.
               </span>
             </span>
             <button
@@ -561,23 +531,12 @@ export function AppShell({ children, onReady }: AppShellProps) {
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-current/20 hover:bg-black/5 disabled:opacity-50"
             >
               <RefreshCw className={`w-3 h-3 ${syncingNow ? "animate-spin" : ""}`} />
-              <span>{syncingNow ? "Syncing…" : "Retry sync"}</span>
+              <span>{syncingNow ? "Checking…" : "Retry"}</span>
             </button>
           </div>
         )}
         {children}
       </main>
-
-      <ConfirmDialog
-        open={logoutConfirmOpen}
-        title="Unsynced local changes"
-        description="You have offline changes that haven't synced to the server yet. Signing out will clear your local cache and those unsynced changes."
-        confirmLabel="Sign out anyway"
-        cancelLabel="Stay signed in"
-        destructive
-        onConfirm={() => void performLogout()}
-        onCancel={() => setLogoutConfirmOpen(false)}
-      />
     </div>
   );
 }

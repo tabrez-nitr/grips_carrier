@@ -76,6 +76,7 @@ export function RecordDetailPanel({
       await onDelete(activeEntry);
       setConfirmOpen(false);
     } catch (err) {
+      setConfirmOpen(false);
       setDeleteError(err instanceof Error ? err.message : "Failed to delete entry.");
     } finally {
       setDeleting(false);
